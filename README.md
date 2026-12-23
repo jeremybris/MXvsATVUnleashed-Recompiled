@@ -40,7 +40,7 @@ Known limits:
 
 ### Display
 - **Monitor** - Picks the monitor the game shows on, for Fullscreen and Borderless (and where Windowed opens). Lists every connected monitor by its Windows number and desktop resolution.
-- **Display Mode** - Switch between Fullscreen, Borderless and Windowed.
+- **Display Mode** - Switch between Fullscreen, Borderless and Windowed; Borderless is the default. Outside Windowed the mouse cursor is hidden, except while the Recomp settings are open.
 - **Resolution** - Defaults to your desktop resolution, replacing the original 640x480 resolution.
 - **Widescreen** - Fit To Screen follows the shape of the window or screen, On is 16:9 and Off the original 4:3. A wider picture shows more of the track to the sides.
 - **Render Resolution** - Renders the game at 20% to 200% of the output resolution, allowing supersampling or downscaling independent of the window size.

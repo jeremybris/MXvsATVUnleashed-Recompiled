@@ -20,6 +20,7 @@
 #include <backends/imgui_impl_win32.h>
 
 #include "app/app.h"
+#include "app/panel.h"
 #include "core/input.h"
 #include "core/log.h"
 #include "gpu/backend.h"
@@ -35,7 +36,7 @@ namespace app {
 namespace {
 
 HWND g_hwnd = nullptr;
-constexpr UINT kApplyDisplay = WM_APP + 1, kOpenWindow = WM_APP + 2;
+constexpr UINT kApplyDisplay = WM_APP + 1, kOpenWindow = WM_APP + 2, kCursor = WM_APP + 3;
 bool g_mode_changed = false;
 std::string g_monitor;  // the monitor setting the window was last placed by
 bool g_apply_posted = false;  // a display apply is waiting in the queue or running
@@ -149,7 +150,20 @@ void ApplyNow() {
     }
 }
 
+// local change (MX Unleashed port): no cursor over a game that fills the screen, except while the settings panel, which
+// the mouse works, is open
+bool CursorHidden() { return Get().display_mode != DisplayMode::Windowed && !panel::IsOpen(); }
+
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == kCursor) {  // what it should be has changed, and Windows only asks when the mouse moves
+        POINT at;
+        if (GetCursorPos(&at) && WindowFromPoint(at) == hwnd) SetCursor(CursorHidden() ? nullptr : LoadCursorW(nullptr, IDC_ARROW));
+        return 0;
+    }
+    if (msg == WM_SETCURSOR && LOWORD(lp) == HTCLIENT && CursorHidden()) {  // before ImGui, which would show its own
+        SetCursor(nullptr);
+        return TRUE;
+    }
     {
         std::lock_guard lock(UiLock());
         if (ImGui::GetCurrentContext() && ImGui_ImplWin32_WndProcHandler(hwnd, msg, wp, lp)) return 1;
@@ -183,12 +197,14 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
             ApplyNow();
             g_apply_posted = false;
+            RefreshCursor();
             return 0;
         case kOpenWindow:
             CloseSplash();
             if (wp) ApplyNow();
             ShowWindow(hwnd, SW_SHOW);
             SetForegroundWindow(hwnd);
+            RefreshCursor();
             return 0;
         case WM_CLOSE:
             DestroyWindow(hwnd);
@@ -196,6 +212,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_DESTROY:
             PostQuitMessage(0);
             return 0;
+    }
+    if (msg == WM_SETCURSOR && LOWORD(lp) == HTCLIENT) {  // the window class has none
+        SetCursor(LoadCursorW(nullptr, IDC_ARROW));
+        return TRUE;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
@@ -223,6 +243,7 @@ std::recursive_mutex& UiLock() {
     return m;
 }
 
+void RefreshCursor() { PostMessageW(g_hwnd, kCursor, 0, 0); }
 void ApplyDisplay() { PostMessageW(g_hwnd, kApplyDisplay, 0, 0); }
 void OpenGameWindow(bool apply) { SendMessageW(g_hwnd, kOpenWindow, apply, 0); }
 
@@ -340,6 +361,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     } else if (!splash) {
         app::ApplyNow();
         ShowWindow(app::g_hwnd, SW_SHOW);
+        app::RefreshCursor();
     }
 
     IMGUI_CHECKVERSION();

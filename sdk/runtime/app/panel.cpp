@@ -764,6 +764,7 @@ bool IsOpen() { return g_open.load(std::memory_order_relaxed); }
 void Toggle() {
     g_open.store(!IsOpen(), std::memory_order_relaxed);
     g_display_held = false;
+    RefreshCursor();
 }
 
 void Draw(double) {
