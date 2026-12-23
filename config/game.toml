@@ -332,3 +332,12 @@ XPP_MemoryUnitType          = 0x32D3B8
 [[hook]]
 at = 0x16CBEA
 call = "MxNoSupersampling"
+
+# by hand: a page's text file on its way in, for the Recomp entry of the menus (src/game/recomp_menu.cpp)
+[[hook]]
+at = 0x158168
+call = "MxPageFileSize"
+
+[[hook]]
+at = 0x15818D
+call = "MxPageFileText"

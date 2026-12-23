@@ -36,3 +36,30 @@ X86_FUNC(sub_002884F0) {
     }
     kernel::Return(ctx, 0, 3);
 }
+
+// ---- Widescreen ----------------------------------------------------------------------------------------------------
+// A camera (vtable 0x364C6C) keeps the shape it draws for at +0x17C, and at +0x198 its inverse for the part of the
+// screen it has (split screen); 0x1F8170, its update, makes the projection from the latter. The game gives the full
+// screen ones its shape for the video mode, one of the three at 0x3FB938 (1:1, 4:3, 16:9). A camera with one of those
+// follows the Recomp menu's setting; one with a shape of its own (a texture's) is left alone.
+float MxFrameAspect();  // src/common/widescreen.cpp
+bool MxWide();
+
+X86_EXTERN_FUNC(__imp__sub_001F8170);
+X86_FUNC(sub_001F8170) {
+    constexpr uint32_t kShapes = 0x3FB938;
+    static float set = 0.0f;  // what this gave a camera last
+    uint32_t camera = ctx.ecx;
+    auto read = [](uint32_t va) { uint32_t v = R32(va); float f; std::memcpy(&f, &v, 4); return f; };
+    auto write = [](uint32_t va, float f) { uint32_t v; std::memcpy(&v, &f, 4); W32(va, v); };
+    float has = read(camera + 0x17C), standard = read(kShapes + 4);
+    if (has == standard || has == read(kShapes + 8) || (set && has == set)) {
+        float want = MxWide() ? MxFrameAspect() : standard;
+        if (want != has) {
+            write(camera + 0x17C, want);
+            write(camera + 0x198, read(camera + 0x198) * has / want);
+        }
+        set = want;
+    }
+    __imp__sub_001F8170(ctx, base);
+}

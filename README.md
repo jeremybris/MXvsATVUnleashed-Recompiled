@@ -15,13 +15,15 @@ Checked with scripted input, on one PC:
 - Boot, intro videos, title screen, menus and loading screens
 - Supercross races on Savannah with an MX bike and with an ATV, up to about a minute each: AI riders, crashes and respawning, HUD, pause menu
 - DirectX 12, DirectX 11 and Vulkan
+- The Recomp entry in the Options and pause menus; changing widescreen, resolution, render resolution and display mode there while the game runs; races at 16:9 and 21:9
 
 Not checked yet:
 - Finishing a race, saving and loading a profile, championships, and the other events, tracks and vehicles
-- Sound by ear, real controllers, split screen and System Link
-- Fullscreen, widescreen, MSAA and long sessions
+- Sound by ear, real controllers (in the settings too), split screen and System Link
+- Playing in Fullscreen, and long sessions
 
 Known limits:
+- In widescreen the menus and the race display are stretched to the width; the 3D view is not.
 - The game runs at 30 frames per second, as it asks the console for.
 - Xbox Live is not available: the menus show "Sign-in failed".
 - Some of the console's audio effects are not reproduced.
@@ -30,7 +32,7 @@ Known limits:
 
 - Put your game files in the `assets` folder. This can be an ISO, or the extracted data files.
 - Run `MXvsATV.exe`. The first start compiles the game's code for your PC, this only happens once.
-- Recomp settings can be adjusted through the Settings overlay, which is opened with F10 by default.
+- Recomp settings are under **Recomp** in the game's Options menu and in the pause menu during a race. F10 opens them anywhere. B or Escape closes them; changes to the monitor, display mode and resolution wait for Apply (A or Enter).
 
 ## Features
 
@@ -38,6 +40,7 @@ Known limits:
 - **Monitor** - Picks the monitor the game shows on, for Fullscreen and Borderless (and where Windowed opens). Lists every connected monitor by its Windows number and desktop resolution.
 - **Display Mode** - Switch between Fullscreen, Borderless and Windowed.
 - **Resolution** - Defaults to your desktop resolution, replacing the original 640x480 resolution.
+- **Widescreen** - Fit To Screen follows the shape of the window or screen, On is 16:9 and Off the original 4:3. A wider picture shows more of the track to the sides.
 - **Render Resolution** - Renders the game at 20% to 200% of the output resolution, allowing supersampling or downscaling independent of the window size.
 - **V-Sync** - Reduces screen tearing.
 - **HDR Output** - Enables HDR10 output on displays with Windows HDR turned on, detected automatically. Highlights extend up to the display's peak brightness.

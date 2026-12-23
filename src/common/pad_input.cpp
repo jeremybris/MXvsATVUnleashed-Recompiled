@@ -113,12 +113,7 @@ int16_t Axis(int dir, int16_t current) { return dir > 0 ? 32767 : dir < 0 ? -327
 
 #include "app/panel.h"
 
-void MxPadInput(int port, input::Pad& p) {
-    if (app::panel::IsOpen()) {  // the settings have the controller and the keyboard: the game sees an idle pad
-        app::panel::Pad(port, p);
-        if (port == 0) p.connected = true;
-        return;
-    }
+static void ReadPad(int port, input::Pad& p) {
     if (port != 0) return;
     if (!g_script_loaded) LoadScript();
 
@@ -155,4 +150,26 @@ void MxPadInput(int port, input::Pad& p) {
     p.ly = Axis(int(Key('W')) - int(Key('S')), p.ly);
     p.rx = Axis(int(Key('L')) - int(Key('J')), p.rx);
     p.ry = Axis(int(Key('I')) - int(Key('K')), p.ry);
+}
+
+static bool Idle(const input::Pad& p) {
+    for (uint8_t a : p.analog)
+        if (a > 30) return false;
+    return !p.buttons;
+}
+
+void MxPadInput(int port, input::Pad& p) {
+    static bool kept[4] = {};    // the pad is the settings', and stays so after they close until it is let go
+    static bool b_held[4] = {};
+    ReadPad(port, p);
+    if (port < 0 || port > 3) return;
+    bool open = app::panel::IsOpen(), b = p.analog[kB] > 30;
+    if (open && kept[port] && b && !b_held[port]) {  // B leaves the settings, as it does the game's own pages
+        app::panel::Toggle();
+        open = false;
+    }
+    b_held[port] = b;
+    if (open) kept[port] = true;
+    else if (kept[port] && Idle(p)) kept[port] = false;
+    if (kept[port]) p = input::Pad{.connected = p.connected};
 }

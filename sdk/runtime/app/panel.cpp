@@ -497,7 +497,8 @@ void RestorePage() {
 // Back, Defaults and Apply on the right
 void DrawButtons() {
     ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted(g_hint);
+    // local change (MX Unleashed port): the controller and the keyboard reach the Apply button only past the last row
+    ImGui::TextUnformatted(g_display_held ? "A / Enter: apply" : g_hint);
     ImGui::SameLine();
     const Tab* tab = GameTab();
     bool settings = !tab || tab->restore;
@@ -644,7 +645,9 @@ int OptionRow(const char* label, const char* value) {
     RowBox box = MeasureRow();
     ImGui::PushID(label);
     int step = 0;
-    ImGui::Selectable("##row", false, ImGuiSelectableFlags_AllowOverlap, ImVec2(box.row_w, box.row_h));
+    // local change (MX Unleashed port): A or Enter on any row applies the display changes that wait for it
+    bool picked = ImGui::Selectable("##row", false, ImGuiSelectableFlags_AllowOverlap, ImVec2(box.row_w, box.row_h));
+    if (picked && g_display_held && !ImGui::IsMouseReleased(ImGuiMouseButton_Left)) ApplyHeld();
     if (FillFocused()) step = FocusedStep();
     RowLabel(box, label);
     if (int clicked = ValueBlock(box, value)) step = clicked;
