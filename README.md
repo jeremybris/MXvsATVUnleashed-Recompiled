@@ -16,6 +16,7 @@ Checked with scripted input, on one PC:
 - Supercross races on Savannah with an MX bike and with an ATV, up to about a minute each: AI riders, crashes and respawning, HUD, pause menu
 - DirectX 12, DirectX 11 and Vulkan
 - The Recomp entry in the Options and pause menus; changing widescreen, resolution, render resolution and display mode there while the game runs; races at 16:9 and 21:9
+- Quit Game in the pause menu of a Supercross race and in the Recomp settings
 
 Not checked yet:
 - Finishing a race, saving and loading a profile, championships, and the other events, tracks and vehicles
@@ -33,6 +34,7 @@ Known limits:
 - Put your game files in the `assets` folder. This can be an ISO, or the extracted data files.
 - Run `MXvsATV.exe`. The first start compiles the game's code for your PC, this only happens once.
 - Recomp settings are under **Recomp** in the game's Options menu and in the pause menu during a race. F10 opens them anywhere. B or Escape closes them; changes to the monitor, display mode and resolution wait for Apply (A or Enter).
+- To close the game, choose **Quit Game** in the pause menu, or at the bottom of the Recomp settings, which also open from the main menu's Options. It asks for a second press within four seconds. Pause menus with a single column (championships, System Link) only have the one in the Recomp settings.
 
 ## Features
 
@@ -43,7 +45,9 @@ Known limits:
 - **Widescreen** - Fit To Screen follows the shape of the window or screen, On is 16:9 and Off the original 4:3. A wider picture shows more of the track to the sides.
 - **Render Resolution** - Renders the game at 20% to 200% of the output resolution, allowing supersampling or downscaling independent of the window size.
 - **V-Sync** - Reduces screen tearing.
-- **HDR Output** - Enables HDR10 output on displays with Windows HDR turned on, detected automatically. Highlights extend up to the display's peak brightness.
+- **HDR Output** - HDR10 output on a display with Windows HDR turned on, detected automatically. Dimmed while HDR is off in Windows.
+- **Paper White** - How bright the game's ordinary picture and the settings panel are in HDR, 80 to 500 nits. Automatic, the leftmost position, uses Windows' SDR content brightness.
+- **Peak Brightness** - How bright the highlights get in HDR, 400 to 4000 nits. Automatic uses the peak the display reports.
 - **Max Frame Rate** - Caps the frame rate to your monitor's refresh rate or a custom value, or removes the cap entirely.
 - **Colour Blind Mode** - Adjusts the colours for Protanopia, Deuteranopia or Tritanopia.
 

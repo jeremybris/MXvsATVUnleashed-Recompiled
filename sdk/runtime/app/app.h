@@ -21,6 +21,13 @@ inline const char* RendererName(Renderer r) {
 }
 Renderer DefaultRenderer();  // Vulkan on Wine and Proton, Direct3D 12 where it runs, else Direct3D 11
 
+// the HDR sliders in nits: lowest, highest and a step (local change, MX Unleashed port)
+struct NitsRange {
+    uint32_t lo, hi, step;
+};
+inline constexpr NitsRange kPaperWhiteRange{80, 500, 10};
+inline constexpr NitsRange kPeakRange{400, 4000, 50};
+
 struct Settings {
     std::string monitor;  // a Monitor::device, empty for the primary
     DisplayMode display_mode = DisplayMode::Borderless;
@@ -30,6 +37,8 @@ struct Settings {
     uint32_t colour_blind = 0;       // 0 off, 1 protanopia, 2 deuteranopia, 3 tritanopia
     bool vsync = true;
     bool hdr_output = true;          // HDR10 on a display with Windows HDR on
+    uint32_t hdr_paper_white = 0;    // nits of HDR OUTPUT's midtones and panel, 0 Windows' SDR brightness
+    uint32_t hdr_peak = 0;           // nits of its brightest highlights, 0 the display's own peak
     uint32_t msaa = 0;               // samples a pixel, 0 off
     uint32_t aniso = 0;              // 0 off
     Renderer renderer = DefaultRenderer();  // one that fails to start, or loses the GPU, gives way to the others

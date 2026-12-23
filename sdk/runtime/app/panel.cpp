@@ -71,6 +71,8 @@ enum class RowId {
     RenderResolution,
     Vsync,
     HdrOutput,
+    PaperWhite,
+    PeakBrightness,
     MaxFps,
     ColourBlind,
     Renderer,
@@ -96,6 +98,8 @@ constexpr Row kRows[] = {
     {RowId::RenderResolution, "RENDER RESOLUTION"},
     {RowId::Vsync, "VERTICAL SYNC"},
     {RowId::HdrOutput, "HDR OUTPUT"},
+    {RowId::PaperWhite, "PAPER WHITE"},
+    {RowId::PeakBrightness, "PEAK BRIGHTNESS"},
     {RowId::MaxFps, "MAX FRAME RATE"},
     {RowId::ColourBlind, "COLOUR BLIND MODE"},
     {RowId::Heading, "GRAPHICS"},
@@ -268,7 +272,42 @@ void StepRenderer(Settings& s, int step) {
     s.renderer = kRenderers[i];
 }
 
+// The HDR sliders (local change, MX Unleashed port). The leftmost position is automatic, 0 in the settings; then
+// one position a step from the range's lowest to its highest
+bool SliderRow(RowId id) { return id == RowId::PaperWhite || id == RowId::PeakBrightness; }
+
+const NitsRange& SliderRange(RowId id) { return id == RowId::PaperWhite ? kPaperWhiteRange : kPeakRange; }
+
+uint32_t& SliderNits(RowId id, Settings& s) { return id == RowId::PaperWhite ? s.hdr_paper_white : s.hdr_peak; }
+
+int SliderCount(RowId id) {
+    const NitsRange& r = SliderRange(id);
+    return int((r.hi - r.lo) / r.step) + 2;
+}
+
+int SliderPosition(RowId id, Settings& s) {
+    uint32_t nits = SliderNits(id, s);
+    const NitsRange& r = SliderRange(id);
+    return nits ? int((std::clamp(nits, r.lo, r.hi) - r.lo) / r.step) + 1 : 0;
+}
+
+void SetSlider(RowId id, int position, Settings& s) {
+    const NitsRange& r = SliderRange(id);
+    position = std::clamp(position, 0, SliderCount(id) - 1);
+    SliderNits(id, s) = position ? r.lo + uint32_t(position - 1) * r.step : 0;
+}
+
+std::string SliderText(RowId id, Settings& s) {
+    if (uint32_t nits = SliderNits(id, s)) return std::to_string(nits) + " NITS";
+    float own = id == RowId::PaperWhite ? gpu::HdrDisplayPaper() : gpu::HdrDisplayPeak();
+    return "AUTO (" + std::to_string(int(own + 0.5f)) + " NITS)";
+}
+
 void Step(RowId id, int step, Settings& s) {
+    if (SliderRow(id)) {
+        SetSlider(id, SliderPosition(id, s) + step, s);
+        return;
+    }
     if (bool* flag = ToggleFlag(s, id)) {
         *flag = !*flag;
         return;
@@ -303,8 +342,9 @@ std::string RenderText(const Settings& s) {
 }
 
 std::string Text(RowId id, Settings& s) {
-    if (id == RowId::HdrOutput && !gpu::HdrOn()) return "NOT SUPPORTED";
+    if (id == RowId::HdrOutput && !gpu::HdrOn()) return "OFF IN WINDOWS";
     if (bool* flag = ToggleFlag(s, id)) return *flag ? "ON" : "OFF";
+    if (SliderRow(id)) return SliderText(id, s);
     switch (id) {
         case RowId::RenderResolution: return RenderText(s);
         case RowId::ColourBlind: return kColourBlindNames[std::min(s.colour_blind, 3u)];
@@ -371,6 +411,7 @@ void RestoreDefaults() {
 bool Greyed(RowId id) {
     if (id == RowId::Renderer) return !RendererChoice();
     if (id == RowId::HdrOutput) return !gpu::HdrOn();
+    if (SliderRow(id)) return !gpu::HdrOn() || !Get().hdr_output;
     return id == RowId::DumpFormat && !Get().dump_textures;
 }
 
@@ -412,6 +453,45 @@ int ValueBlock(const RowBox& box, const char* value) {
     return step;
 }
 
+// the bar behind a slider's value, filled up to its position; the mouse drags it
+void SliderBar(const RowBox& box, RowId id, bool live) {
+    float gap = ImGui::GetStyle().ItemSpacing.x;
+    ImGui::SetCursorPos(ImVec2(box.row_x + box.row_w - box.block_w + box.row_h + gap, box.row_y));
+    ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
+    ImGui::InvisibleButton("##bar", ImVec2(box.value_w, box.row_h));
+    ImGui::PopItemFlag();
+    ImVec2 lo = ImGui::GetItemRectMin(), hi = ImGui::GetItemRectMax();
+    float last = float(SliderCount(id) - 1);
+    if (live && ImGui::IsItemActive()) {
+        float at = std::clamp((ImGui::GetIO().MousePos.x - lo.x) / (hi.x - lo.x), 0.0f, 1.0f);
+        SetSlider(id, int(at * last + 0.5f), Get());
+    }
+    if (live && ImGui::IsItemDeactivated()) Save();
+    float x = lo.x + (hi.x - lo.x) * float(SliderPosition(id, Get())) / last;
+    float inset = (hi.y - lo.y) * 0.12f, grab = (hi.y - lo.y) * 0.12f;
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(ImVec2(lo.x, lo.y + inset), ImVec2(hi.x, hi.y - inset), ImGui::GetColorU32(ImGuiCol_FrameBg));
+    draw->AddRectFilled(ImVec2(lo.x, lo.y + inset), ImVec2(x, hi.y - inset), ImGui::GetColorU32(ImGuiCol_Button));
+    x = std::clamp(x, lo.x + grab, hi.x - grab);
+    draw->AddRectFilled(ImVec2(x - grab, lo.y), ImVec2(x + grab, hi.y), ImGui::GetColorU32(ImGuiCol_Border));
+}
+
+// OptionRow with a bar behind the value
+int DrawSlider(const Row& r, bool live) {
+    RowBox box = MeasureRow();
+    ImGui::PushID(r.label);
+    int step = 0;
+    bool picked = ImGui::Selectable("##row", false, ImGuiSelectableFlags_AllowOverlap, ImVec2(box.row_w, box.row_h));
+    if (picked && g_display_held && !ImGui::IsMouseReleased(ImGuiMouseButton_Left)) ApplyHeld();
+    if (FillFocused()) step = FocusedStep();
+    RowLabel(box, r.label);
+    SliderBar(box, r.id, live);
+    if (int clicked = ValueBlock(box, SliderText(r.id, Get()).c_str())) step = clicked;
+    ImGui::PopID();
+    EndRow(box);
+    return step;
+}
+
 void DrawRow(const Row& r) {
     if (r.id == RowId::Heading) {
         Section(r.label);
@@ -422,7 +502,7 @@ void DrawRow(const Row& r) {
     bool greyed = Greyed(r.id);
     bool dimmed = greyed && !t_reading;
     if (dimmed) ImGui::BeginDisabled();
-    int step = OptionRow(r.label, value.c_str());
+    int step = SliderRow(r.id) && !t_reading ? DrawSlider(r, !greyed) : OptionRow(r.label, value.c_str());
     if (dimmed) ImGui::EndDisabled();
     if (step && !greyed) ChangeRow(r.id, step);
 }
@@ -502,11 +582,19 @@ void DrawButtons() {
     ImGui::SameLine();
     const Tab* tab = GameTab();
     bool settings = !tab || tab->restore;
-    int count = settings ? 3 : 1;
+    int count = settings ? 4 : 2;
     float bw = ImGui::GetFontSize() * 8;
     float gaps = ImGui::GetStyle().ItemSpacing.x * float(count - 1);
     float pad = ImGui::GetContentRegionAvail().x - bw * float(count) - gaps;
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(pad, 0.0f));
+    // local change (MX Unleashed port): closes the game, on a second press within a few seconds
+    static double asked = -100;
+    bool asking = ImGui::GetTime() - asked < 4;
+    if (ImGui::Button(asking ? "Press Again###quit" : "Quit Game###quit", ImVec2(bw, 0))) {
+        if (asking) QuitGame();
+        asked = asking ? -100 : ImGui::GetTime();
+    }
+    ImGui::SameLine();
     if (ImGui::Button("Back", ImVec2(bw, 0))) Toggle();
     if (!settings) return;
     ImGui::SameLine();
@@ -543,7 +631,7 @@ void DrawPanel() {
     float em = ImGui::GetFontSize();
     ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     // local change (MX Unleashed port): as tall as the window allows, or the graphics rows are out of sight
-    ImGui::SetNextWindowSize(ImVec2(em * 50, std::min(em * 52, vp->Size.y - em * 2)), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(em * 50, std::min(em * 55, vp->Size.y - em * 0.5f)), ImGuiCond_Always);
     int colors = PushColors();
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 2.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
@@ -588,6 +676,8 @@ void StepSettingsRow(const std::string& label, int step) {
     if (label == "RESOLUTION" && WentAround(step)) g_display_held = false;
     else ApplyHeld();
 }
+
+void QuitGame() { PostMessageW(static_cast<HWND>(Window()), WM_CLOSE, 0, 0); }
 
 void SetHint(const char* text) { g_hint = text; }
 

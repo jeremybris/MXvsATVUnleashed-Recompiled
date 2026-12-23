@@ -24,6 +24,8 @@ namespace {
 constexpr float kSdrWhiteUnit = 0.08f;  // Windows' SDR white level: 1000 is 80 nits
 constexpr float kMaxPeakNits = 4000;     // brighter is a display without calibration reporting PQ's 10000
 std::atomic<bool> g_hdr_on{false};
+std::atomic<float> g_hdr_paper{kDefaultPaperNits};
+std::atomic<float> g_hdr_peak{1000.0f};
 
 constexpr uint32_t kFmtD16 = 0x2C;     // D3DFMT_D16
 constexpr uint32_t kFmtLinD16 = 0x30;  // D3DFMT_LIN_D16
@@ -1066,7 +1068,7 @@ float SdrWhiteNits(HMONITOR mon) {
     return kDefaultPaperNits;
 }
 
-const HdrDisplay& HdrWatch::Update() {
+const HdrDisplay& HdrWatch::LookUp() {
     HMONITOR mon = MonitorFromWindow(static_cast<HWND>(app::Window()), MONITOR_DEFAULTTONEAREST);
     if (factory_ && mon == mon_ && factory_->IsCurrent()) return display_;
     mon_ = mon;
@@ -1081,12 +1083,26 @@ const HdrDisplay& HdrWatch::Update() {
     if (found && desc.MaxLuminance > 0 && desc.MaxLuminance <= kMaxPeakNits) display_.peak = desc.MaxLuminance;
     display_.paper = SdrWhiteNits(mon);
     g_hdr_on = display_.on;
+    g_hdr_paper = display_.paper;
+    g_hdr_peak = display_.peak;
     LOGR("Display HDR: %s, peak %.0f nits, SDR white %.0f nits", display_.on ? "on" : "off", display_.peak,
          display_.paper);
     return display_;
 }
 
+HdrDisplay HdrWatch::Update() {
+    HdrDisplay d = LookUp();
+    const app::Settings& s = app::Get();
+    if (!s.hdr_output) return d;  // SDR shown as Windows shows it
+    if (s.hdr_paper_white) d.paper = float(s.hdr_paper_white);
+    if (s.hdr_peak) d.peak = float(s.hdr_peak);
+    d.peak = std::max(d.peak, d.paper);
+    return d;
+}
+
 bool HdrOn() { return g_hdr_on; }
+float HdrDisplayPaper() { return g_hdr_paper; }
+float HdrDisplayPeak() { return g_hdr_peak; }
 
 namespace {
 

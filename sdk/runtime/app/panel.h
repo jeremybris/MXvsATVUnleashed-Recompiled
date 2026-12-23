@@ -67,6 +67,7 @@ void StepSettingsRow(const std::string& label, int step);  // -1 or 1. The displ
 void Section(const char* title);
 int OptionRow(const char* label, const char* value);  // -1 or 1 when stepped, else 0
 bool ButtonRow(const char* label);                    // true when picked
+void QuitGame();  // any thread: as the window's close button (local change, MX Unleashed port)
 void SetHint(const char* text);                       // beside the buttons, for this frame
 
 // for a row drawn by hand: the label on the left, the value and its arrows on the right

@@ -139,12 +139,15 @@ float3 pq(float3 nits) {
     return pow((0.8359375 + 18.8515625 * y) / (1 + 18.6875 * y), 78.84375);
 }
 // p0.x: SDR white nits
+// local change (MX Unleashed port): the panel lets as little of the frame through as it does in SDR, which blends
+// encoded colours; in light alone a highlight outshines it
+float3 over(float3 f, float3 panel, float a) { return f * pow(saturate(1 - a), 2.2) + panel * a; }
 float4 psmain(float4 pos : SV_Position) : SV_Target {
     int3 px = int3(pos.xy, 0);
     float3 f = to_linear(frame.Load(px).rgb);
     float4 u = ui.Load(px);
     float3 panel = to_linear(u.a > 0 ? u.rgb / u.a : 0);
-    return float4(pq(mul(k709To2020, lerp(f, panel, u.a)) * p0.x), 1);
+    return float4(pq(mul(k709To2020, over(f, panel, u.a)) * p0.x), 1);
 }
 )";
 
@@ -165,12 +168,15 @@ float3 pq(float3 nits) {
     float3 y = pow(saturate(nits / 10000), 0.1593017578125);
     return pow((0.8359375 + 18.8515625 * y) / (1 + 18.6875 * y), 78.84375);
 }
+// local change (MX Unleashed port): the panel lets as little of the frame through as it does in SDR, which blends
+// encoded colours; in light alone a highlight outshines it
+float3 over(float3 f, float3 panel, float a) { return f * pow(saturate(1 - a), 2.2) + panel * a; }
 float4 psmain(float4 pos : SV_Position) : SV_Target {
     int3 px = int3(pos.xy, 0);
     float3 f = min(expand(pow(saturate(frame.Load(px).rgb), 2.2), max(p0.y / p0.x, 1)) * p0.x, p0.y);
     float4 u = ui.Load(px);
     float3 panel = pow(u.a > 0 ? saturate(u.rgb / u.a) : 0, 2.2) * p0.x;
-    return float4(pq(mul(k709To2020, lerp(f, panel, u.a))), 1);
+    return float4(pq(mul(k709To2020, over(f, panel, u.a))), 1);
 }
 )";
 

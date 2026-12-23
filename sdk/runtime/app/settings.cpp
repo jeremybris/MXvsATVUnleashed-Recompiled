@@ -72,6 +72,12 @@ void Load() {
     s.colour_blind = std::min(t["colour_blind"].value_or(s.colour_blind), 3u);
     s.vsync = t["vsync"].value_or(s.vsync);
     s.hdr_output = t["hdr_output"].value_or(s.hdr_output);
+    auto nits = [&](const char* key, const NitsRange& r) {
+        uint32_t v = t[key].value_or(0u);
+        return v ? std::clamp(v, r.lo, r.hi) : 0;
+    };
+    s.hdr_paper_white = nits("hdr_paper_white", kPaperWhiteRange);
+    s.hdr_peak = nits("hdr_peak", kPeakRange);
     s.msaa = std::min(t["msaa"].value_or(s.msaa), 8u);
     s.aniso = t["anisotropic_filtering"].value_or(s.aniso);
     s.renderer = ParseRenderer(t, s.renderer);
@@ -103,6 +109,8 @@ toml::table Table() {
                   {"colour_blind", int64_t(s.colour_blind)},
                   {"vsync", s.vsync},
                   {"hdr_output", s.hdr_output},
+                  {"hdr_paper_white", int64_t(s.hdr_paper_white)},
+                  {"hdr_peak", int64_t(s.hdr_peak)},
                   {"msaa", int64_t(s.msaa)},
                   {"anisotropic_filtering", int64_t(s.aniso)},
                   {"renderer", kRenderers[uint32_t(s.renderer)]},

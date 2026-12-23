@@ -348,14 +348,17 @@ struct HdrDisplay {
 // the window's display, looked up again when the window moves to another or Windows switches HDR; render thread
 class HdrWatch {
 public:
-    const HdrDisplay& Update();
+    HdrDisplay Update();  // with the settings' brightness in place of the display's
 
 private:
     Microsoft::WRL::ComPtr<IDXGIFactory4> factory_;  // one made before Windows HDR was switched no longer tells
     HMONITOR mon_ = nullptr;
+    const HdrDisplay& LookUp();
     HdrDisplay display_;
 };
 bool HdrOn();  // any thread: what the last look up found
+float HdrDisplayPaper();  // Windows' SDR white and the display's peak there, in nits
+float HdrDisplayPeak();
 // GameInfo::frame_colour or the colour blind setting as three float4 rows, w 1; false leaves rows as they were
 bool FrameColour(float rows[12]);
 

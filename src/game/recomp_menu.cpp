@@ -5,10 +5,15 @@
 // go. Both are read by one function, so the new entry is written into the text on its way in. An entry's name is
 // also the page it leads to; the hook on the pages' accept function opens the panel instead for this one. Its label
 // is a text id the game has no text for, which the hook on the text lookup answers.
+//
+// "Quit Game" beside it in the pause menus works the same way. It asks for a second press, as the race would be lost. The
+// main menu has none: its panel holds eight entries, and it takes no input with a ninth.
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "app/panel.h"
@@ -23,6 +28,11 @@ namespace {
 constexpr char kName[] = "Recomp";       // the entry, as the page files name it
 constexpr char kTextId[] = "STR_RECOMP";
 constexpr char kLabel[] = "RECOMP";      // as the player sees it
+constexpr char kQuitName[] = "Quit Game";
+constexpr char kQuitTextId[] = "STR_QUIT_GAME";
+constexpr char kQuitLabel[] = "QUIT GAME";
+constexpr char kQuitAgain[] = "PRESS AGAIN";
+constexpr auto kQuitWait = std::chrono::seconds(4);  // for the second press
 constexpr int kRowPitch = 25;            // between two rows of a pause menu
 
 const char* Str(uint32_t va) { return static_cast<const char*>(HostPtr(va)); }
@@ -110,46 +120,61 @@ struct Page {
             if (line.rfind(';', 0) != 0) lines.push_back(line);
     }
 
-    bool InsertComponent(const std::string& section, const char* before) {
+    bool InsertComponent(const std::string& section, const char* before, const std::string& name) {
         size_t i = Find(Section(section), "Component", before);
         if (i == lines.size()) return false;
-        lines.insert(lines.begin() + ptrdiff_t(i), std::string("Component = \"") + kName + "\"");
+        lines.insert(lines.begin() + ptrdiff_t(i), "Component = \"" + name + "\"");
         return true;
     }
 };
 
+// The bars behind a page's entries are part of its panel, which has eight: the ninth is drawn by a component of its own,
+// in the panel's material, which is loaded with it and drawn before the text
+void AddBar(Page& page, const char* material) {
+    Page::Range root = page.Section("Root");
+    page.lines.insert(page.lines.begin() + ptrdiff_t(root.last), "Component = \"Ninth bkg\"");
+    for (const std::string& line : {std::string(), std::string("[Ninth bkg]"), std::string("Type = UIIconComponent"),
+                                    std::string("Material = ") + material, std::string("Color = 140,140,140,255")})
+        page.lines.push_back(line);
+}
+
+void PlaceBar(Page& page, const char* x, int y, int width) {
+    for (const std::string& line : {std::string(), std::string("[Ninth bkg]"), std::string("Type = UIIconComponent"),
+                                    std::string("Horizontal_Justification = Left"), std::string("X = ") + x,
+                                    "Y = " + std::to_string(y), "Width = " + std::to_string(width),
+                                    std::string("Height = 21")})
+        page.lines.push_back(line);
+}
+
+constexpr int kListPitch = 27;  // between two rows of Options
+
 // MXOptions.lyr, a plain list: one more entry above Credits, with its looks
 bool EditOptions(Page& page) {
-    if (!page.InsertComponent("Menu", "Credits")) return false;
+    if (!page.InsertComponent("Menu", "Credits", kName)) return false;
     page.Copy("Credits", kName);
     page.Set(kName, "TextID", kTextId);
-    // the bars behind the entries are part of the page's panel, which has eight: the ninth is drawn here
-    Page::Range root = page.Section("Root");
-    page.lines.insert(page.lines.begin() + ptrdiff_t(root.last), std::string("Component = \"") + kName + " bkg\"");
-    for (const char* line : {"", "[Recomp bkg]", "Type = UIIconComponent", "Material = flash_Options_Slider", "Color = 140,140,140,255"})
-        page.lines.push_back(line);
+    AddBar(page, "flash_Options_Slider");
     return true;
 }
 
 // MXOptions.lyt: it takes the place of Credits, which moves down a row
 bool EditOptionsPlaces(Page& page) {
-    constexpr int kPitch = 27;
     std::string y = page.Value(page.Section("Credits"), "Y");
     if (y.empty()) return false;
     page.Copy("Credits", kName);
-    int below = std::atoi(y.c_str()) + kPitch;
+    int below = std::atoi(y.c_str()) + kListPitch;
     page.Set("Credits", "Y", std::to_string(below));
-    for (const std::string& line : {std::string(), std::string("[Recomp bkg]"), std::string("Type = UIIconComponent"),
-                                    std::string("Horizontal_Justification = Left"), std::string("X = 94.5"),
-                                    "Y = " + std::to_string(below + 1), std::string("Width = 168"), std::string("Height = 21")})
-        page.lines.push_back(line);
+    PlaceBar(page, "94.5", below + 1, 168);
     return true;
 }
 
 // a pause menu's .lyr: a row between the two columns and Quit. The cursor's way through the entries is written out as
-// nodes, "N<i> = up, down, left, right" with its entry in "E<i>"; Quit has one below each column, and so gets Recomp
+// nodes, "N<i> = up, down, left, right" with its entry in "E<i>"; Quit has one below each column, and so gets Recomp.
+// Pair: Recomp is only below the first column, and Quit Game below the second
+template <bool Pair>
 bool EditPauseEntries(Page& page) {
-    if (!page.InsertComponent("Menu", "Quit")) return false;
+    if (!page.InsertComponent("Menu", "Quit", kName)) return false;
+    if (Pair && !page.InsertComponent("Menu", "Quit", kQuitName)) return false;
     Page::Range menu = page.Section("Menu");
     int count = std::atoi(page.Value(menu, "N").c_str());
     if (count <= 0 || count > 32) return false;
@@ -168,15 +193,19 @@ bool EditPauseEntries(Page& page) {
         }
         nodes[size_t(i)].entry = page.Value(menu, ("E" + std::to_string(i)).c_str());
     }
+    int column = 0;
     for (int quit = 1; quit <= count; quit++) {
         if (nodes[size_t(quit)].entry != "Quit") continue;
         int above = std::atoi(nodes[size_t(quit)].way[0].c_str());
         if (above < 1 || above > count) return false;
         std::string added = std::to_string(nodes.size());
-        nodes.push_back({{std::to_string(above), std::to_string(quit), "*", "*"}, kName});
+        std::string beside = !Pair ? "*" : std::to_string(int(nodes.size()) + (column ? -1 : 1));
+        nodes.push_back({{std::to_string(above), std::to_string(quit), beside, beside}, Pair && column ? kQuitName : kName});
+        column++;
         nodes[size_t(above)].way[1] = added;
         nodes[size_t(quit)].way[0] = added;
     }
+    if (Pair && column != 2) return false;
     // the node lines again, in place of the old ones
     size_t at = page.Find(menu, "N");
     std::string key, value;
@@ -194,36 +223,65 @@ bool EditPauseEntries(Page& page) {
 
     page.Copy("Quit", kName);
     page.Set(kName, "TextID", kTextId);
-    // the grey bar behind it
-    Page::Range back = page.Section("Background");
-    size_t first = page.Find(back, "Component");
-    if (first < page.lines.size()) {
-        std::string bar = page.Value(back, "Component");
-        page.lines.insert(page.lines.begin() + ptrdiff_t(first), std::string("Component = \"") + kName + " bkg\"");
-        page.Copy(bar, std::string(kName) + " bkg");
+    if (Pair) {
+        page.Copy("Quit", kQuitName);
+        page.Set(kQuitName, "TextID", kQuitTextId);
+    }
+    // the grey bars behind them
+    std::string bar = page.Value(page.Section("Background"), "Component");
+    for (const char* name : {kName, kQuitName}) {
+        if (bar.empty() || (name == kQuitName && !Pair)) break;
+        page.InsertComponent("Background", bar.c_str(), std::string(name) + " bkg");
+        page.Copy(bar, std::string(name) + " bkg");
     }
     return true;
 }
 
+// the first section with this ending whose row is the top one (Y 0) and which is not `but`: the entries of a pause menu
+// without an ending, its bars with " bkg"
+std::string FirstRow(const Page& page, const std::string& but, const std::string& ending) {
+    for (const std::string& line : page.lines) {
+        size_t end = line.find(']');
+        if (line.empty() || line[0] != '[' || end == std::string::npos) continue;
+        std::string name = line.substr(1, end - 1);
+        bool bar = name.size() > 4 && name.compare(name.size() - 4, 4, " bkg") == 0;
+        if (name == but || bar == ending.empty()) continue;
+        if (page.Value(page.Section(name), "Y") == "0" && !page.Value(page.Section(name), "X").empty()) return name;
+    }
+    return "";
+}
+
 // a pause menu's .lyt: Recomp takes Quit's place and Quit moves down a row
+template <bool Pair>
 bool EditPausePlaces(Page& page) {
     Page::Range quit = page.Section("Quit");
     std::string y = page.Value(quit, "Y");
     if (y.empty()) return false;
     std::string below = std::to_string(std::atoi(y.c_str()) + kRowPitch);
-    page.Copy("Quit", kName);
+    if (Pair) {  // as the entries at the top of the two columns, and their bars
+        std::string second = FirstRow(page, "Resume", "");
+        std::string bar = FirstRow(page, "", " bkg"), second_bar = FirstRow(page, bar, " bkg");
+        if (second.empty() || bar.empty() || second_bar.empty()) return false;
+        for (const auto& [from, to] : {std::pair<std::string, std::string>{"Resume", kName}, {second, kQuitName},
+                                       {bar, std::string(kName) + " bkg"}, {second_bar, std::string(kQuitName) + " bkg"}}) {
+            page.Copy(from, to);
+            page.Set(to, "Y", y);
+        }
+    } else {
+        page.Copy("Quit", kName);
+    }
     page.Set("Quit", "Y", below);
     std::string bar;
     for (int i = 1; i <= 16; i++) {
         std::string name = "Menu " + std::to_string(i) + " bkg";
         if (page.Value(page.Section(name), "Y") != y) continue;
-        if (bar.empty()) page.Copy(name, std::string(kName) + " bkg");
+        if (bar.empty() && !Pair) page.Copy(name, std::string(kName) + " bkg");
         bar = name;
         page.Set(name, "Y", below);
     }
     // the wide cursor of a wide Quit
     size_t map = page.Find(page.Section("Menu"), "CursorMap", "Quit,Cursor Quit");
-    if (map < page.lines.size())
+    if (map < page.lines.size() && !Pair)
         page.lines.insert(page.lines.begin() + ptrdiff_t(map) + 1, std::string("CursorMap = \"") + kName + ",Cursor Quit\"");
     return true;
 }
@@ -237,8 +295,11 @@ Edit EditFor(const char* path) {
     if (!dot) return nullptr;
     bool components = !_stricmp(dot, ".lyr"), places = !_stricmp(dot, ".lyt");
     if (!_strnicmp(name, "MXOptions.", 10)) return components ? EditOptions : places ? EditOptionsPlaces : nullptr;
-    if (!_strnicmp(name, "PauseMain", 9)) return components ? EditPauseEntries : places ? EditPausePlaces : nullptr;
-    return nullptr;
+    if (_strnicmp(name, "PauseMain", 9) || (!components && !places)) return nullptr;
+    // these have two columns, the others one that leaves no room for both
+    for (const char* two : {"Activity.", "Ghost.", "Multiplayer.", "Single."})
+        if (!_strnicmp(name + 9, two, std::strlen(two))) return components ? EditPauseEntries<true> : EditPausePlaces<true>;
+    return components ? EditPauseEntries<false> : EditPausePlaces<false>;
 }
 
 constexpr uint32_t kRoom = 0x1000;  // for what an edit adds
@@ -261,15 +322,15 @@ void MxPageFileText(X86Context& ctx, uint8_t* base) {
     uint32_t size = R32(ctx.esp + 0x10);
     Page page(std::string(Str(ctx.ebp), size));
     if (!edit(page)) {
-        LOGE("recomp menu: %s is not laid out as expected, no Recomp entry there", path);
+        LOGE("recomp menu: %s is not laid out as expected, no entry of the port there", path);
         return;
     }
     std::string text = page.Text();
     if (text.size() > size + kRoom) {
-        LOGE("recomp menu: no room for the Recomp entry in %s", path);
+        LOGE("recomp menu: no room for the port's entry in %s", path);
         return;
     }
-    LOGI("recomp menu: Recomp added to %s", path);
+    LOGI("recomp menu: entry added to %s", path);
     std::memcpy(HostPtr(ctx.ebp), text.data(), text.size());
     W32(ctx.esp + 0x10, uint32_t(text.size()));
 }
@@ -279,11 +340,20 @@ void MxPageFileText(X86Context& ctx, uint8_t* base) {
 // is looked up once and its index kept, so the entry needs an index of its own: it takes that of a text the game
 // ships and never shows.
 
+X86_EXTERN_FUNC(__imp__sub_00066AD0);
 X86_EXTERN_FUNC(__imp__sub_000449C0);
 
 namespace {
 
-const char* const kUnused[] = {"STR_OPTIONS_VIDEOS", "STR_PAUSE_ACTIVITY_MENU"};  // of the front end, of a race
+struct Label {
+    const char* id;
+    const char* text;
+    const char* unused;  // the text whose index it takes
+};
+constexpr Label kLabels[] = {{kTextId, kLabel, "STR_OPTIONS_VIDEOS"},       // the front end's table
+                             {kTextId, kLabel, "STR_PAUSE_ACTIVITY_MENU"},  // a race's
+                             {kQuitTextId, kQuitLabel, "STR_PAUSE_EVENT_OPTIONS_OPTION_1"}};
+constexpr uint32_t kLabelRoom = 32;
 
 // the lookup: this: the hash, then the id and where its index goes; pops 8
 bool Lookup(X86Context& ctx, uint8_t* base, uint32_t hash, uint32_t id, uint32_t out) {
@@ -296,35 +366,52 @@ bool Lookup(X86Context& ctx, uint8_t* base, uint32_t hash, uint32_t id, uint32_t
     return ctx.eax != 0;
 }
 
-uint32_t UnusedId(size_t i) {
-    static const uint32_t ids[] = {GuestString(kUnused[0]), GuestString(kUnused[1])};
-    return ids[i];
+uint32_t g_quit_table = 0, g_quit_row = 0;  // where the game keeps Quit Game's label
+
+// in guest memory: the ids looked up and the texts shown
+struct GuestLabels {
+    uint32_t unused[std::size(kLabels)], text[std::size(kLabels)];
+    GuestLabels() {
+        for (size_t i = 0; i < std::size(kLabels); i++) {
+            unused[i] = GuestString(kLabels[i].unused);
+            text[i] = mem::AllocSystem(kLabelRoom);
+            std::strcpy(static_cast<char*>(HostPtr(text[i])), kLabels[i].text);
+        }
+    }
+};
+const GuestLabels& Labels() {
+    static const GuestLabels labels;
+    return labels;
 }
 
 }  // namespace
 
 X86_EXTERN_FUNC(__imp__sub_00066860);
 X86_FUNC(sub_00066860) {  // reads a table's texts for the language
-    static const uint32_t label = GuestString(kLabel), index = mem::AllocSystem(4);
+    static const uint32_t index = mem::AllocSystem(4);
     uint32_t table = ctx.ecx;
     __imp__sub_00066860(ctx, base);
     X86Context saved = ctx;
-    for (size_t i = 0; i < std::size(kUnused); i++) {
-        if (!Lookup(ctx, base, R32(table + 0x14), UnusedId(i), index)) continue;
+    for (size_t i = 0; i < std::size(kLabels); i++) {
+        if (!Lookup(ctx, base, R32(table + 0x14), Labels().unused[i], index)) continue;
         uint32_t text = R32(table + 0x18) + R32(index) * 0x1C;
-        W16(text, uint16_t(sizeof kLabel));
-        W32(text + 4, label);
+        W16(text, uint16_t(kLabelRoom));
+        W32(text + 4, Labels().text[i]);
+        if (!std::strcmp(kLabels[i].id, kQuitTextId)) g_quit_table = table, g_quit_row = R32(index);
     }
     ctx = saved;
 }
 
 X86_FUNC(sub_000449C0) {
-    if (std::strcmp(Str(R32(ctx.esp + 4)), kTextId)) {
+    const char* id = Str(R32(ctx.esp + 4));
+    if (std::strcmp(id, kTextId) && std::strcmp(id, kQuitTextId)) {
         __imp__sub_000449C0(ctx, base);
         return;
     }
     uint32_t hash = ctx.ecx, out = R32(ctx.esp + 8);
-    bool found = Lookup(ctx, base, hash, UnusedId(0), out) || Lookup(ctx, base, hash, UnusedId(1), out);
+    bool found = false;
+    for (size_t i = 0; i < std::size(kLabels) && !found; i++)
+        found = !std::strcmp(id, kLabels[i].id) && Lookup(ctx, base, hash, Labels().unused[i], out);
     kernel::Return(ctx, found, 2);
 }
 
@@ -333,18 +420,12 @@ X86_FUNC(sub_000449C0) {
 X86_EXTERN_FUNC(sub_000BD000);
 X86_EXTERN_FUNC(__imp__sub_000DF860);
 
-// 0xDF860 (this: a page, one argument): an entry was accepted. Plays the page's sound and starts its way out to the page
-// the entry names. +0x17C is the page's list: +0x78 its entries, +0x94 the selected one, whose name is at +0x50
-X86_FUNC(sub_000DF860) {
-    uint32_t page = ctx.ecx, list = R32(page + 0x17C);
-    uint32_t entry = list ? R32(R32(list + 0x78) + R32(list + 0x94) * 4) : 0;
-    if (!entry || std::strcmp(Str(R32(entry + 0x50)), kName)) {
-        __imp__sub_000DF860(ctx, base);
-        return;
-    }
-    LOGI("recomp menu: opened from the game");
+namespace {
+
+// the page's sound for an accepted entry: 0xBD000(sound, 0, 0)
+void PlayAccept(X86Context& ctx, uint8_t* base, uint32_t page) {
     uint32_t esp = ctx.esp;
-    ctx.esp = esp - 16;  // the page's sound: 0xBD000(sound, 0, 0)
+    ctx.esp = esp - 16;
     W32(ctx.esp, R32(esp));
     W32(ctx.esp + 4, R32(page + 0x15C));
     W32(ctx.esp + 8, 0);
@@ -352,6 +433,76 @@ X86_FUNC(sub_000DF860) {
     ctx.ecx = R32(0x3F7818);
     sub_000BD000(ctx, base);
     ctx.esp = esp;
-    if (!app::panel::IsOpen()) app::panel::Toggle();
+}
+
+using Clock = std::chrono::steady_clock;
+Clock::time_point g_quit_asked{};
+bool g_quit_asking = false;
+
+// through the game's own setter (this: the table; the row and its new text; pops 8), which has the entry drawn again. The
+// race's table goes with the race, and the text is then put right for the next one
+void ShowQuit(X86Context& ctx, uint8_t* base, const char* text) {
+    static const uint32_t again = GuestString(kQuitAgain), label = GuestString(kQuitLabel);
+    for (size_t i = 0; i < std::size(kLabels); i++) {
+        if (std::strcmp(kLabels[i].id, kQuitTextId)) continue;
+        uint32_t rows = g_quit_table ? R32(g_quit_table + 0x18) : 0;
+        if (rows && rows < 0x08000000 && R32(rows + g_quit_row * 0x1C + 4) == Labels().text[i]) {
+            uint32_t ecx = ctx.ecx;
+            ctx.esp -= 12;
+            W32(ctx.esp, 0);
+            W32(ctx.esp + 4, g_quit_row);
+            W32(ctx.esp + 8, text == kQuitAgain ? again : label);
+            ctx.ecx = g_quit_table;
+            __imp__sub_00066AD0(ctx, base);
+            ctx.ecx = ecx;
+        } else {
+            std::strcpy(static_cast<char*>(HostPtr(Labels().text[i])), text);
+        }
+    }
+}
+
+void AcceptQuit(X86Context& ctx, uint8_t* base) {
+    if (g_quit_asking && Clock::now() - g_quit_asked < kQuitWait) {
+        g_quit_asking = false;
+        LOGR("quit from the pause menu");
+        app::panel::QuitGame();
+        return;
+    }
+    g_quit_asking = true;
+    g_quit_asked = Clock::now();
+    ShowQuit(ctx, base, kQuitAgain);
+}
+
+}  // namespace
+
+// 0x2137B0 (this: the display): shows the finished frame, in menus and while paused too. The question is taken back after
+// a while
+X86_EXTERN_FUNC(__imp__sub_002137B0);
+X86_FUNC(sub_002137B0) {
+    if (g_quit_asking && Clock::now() - g_quit_asked >= kQuitWait) {
+        g_quit_asking = false;
+        ShowQuit(ctx, base, kQuitLabel);
+    }
+    __imp__sub_002137B0(ctx, base);
+}
+
+// 0xDF860 (this: a page, one argument): an entry was accepted. Plays the page's sound and starts its way out to the page
+// the entry names. +0x17C is the page's list: +0x78 its entries, +0x94 the selected one, whose name is at +0x50
+X86_FUNC(sub_000DF860) {
+    uint32_t page = ctx.ecx, list = R32(page + 0x17C);
+    uint32_t entry = list ? R32(R32(list + 0x78) + R32(list + 0x94) * 4) : 0;
+    const char* name = entry ? Str(R32(entry + 0x50)) : "";
+    bool recomp = !std::strcmp(name, kName), quit = !std::strcmp(name, kQuitName);
+    if (!recomp && !quit) {
+        __imp__sub_000DF860(ctx, base);
+        return;
+    }
+    PlayAccept(ctx, base, page);
+    if (quit) {
+        AcceptQuit(ctx, base);
+    } else {
+        LOGI("recomp menu: opened from the game");
+        if (!app::panel::IsOpen()) app::panel::Toggle();
+    }
     kernel::Return(ctx, 0, 1);
 }
