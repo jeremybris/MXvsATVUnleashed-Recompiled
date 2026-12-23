@@ -50,7 +50,7 @@ Known limits:
 ### Graphics
 - **Renderer** - Choose between DirectX 12, DirectX 11 and Vulkan.
 - **Multisample Antialiasing (MSAA)** - Enables 2x, 4x or 8x MSAA to smooth jagged edges while preserving a sharp image.
-- **Anisotropic Filtering** - Forces the selected anisotropic filtering level on all textures.
+- **Anisotropic Filtering** - Off, 2x, 4x, 8x or 16x. Keeps the ground and other surfaces seen at a slant sharp into the distance.
 
 ### Textures
 - **Texture Replacement** - Replaces the game's textures with the .dds or .png images in the textures\replacement folder beside the exe.

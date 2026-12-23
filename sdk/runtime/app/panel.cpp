@@ -542,7 +542,8 @@ void DrawPanel() {
     const ImGuiViewport* vp = ImGui::GetMainViewport();
     float em = ImGui::GetFontSize();
     ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(em * 50, em * 32), ImGuiCond_Always);
+    // local change (MX Unleashed port): as tall as the window allows, or the graphics rows are out of sight
+    ImGui::SetNextWindowSize(ImVec2(em * 50, std::min(em * 52, vp->Size.y - em * 2)), ImGuiCond_Always);
     int colors = PushColors();
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 2.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
