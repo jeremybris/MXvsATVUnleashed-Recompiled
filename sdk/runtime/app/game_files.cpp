@@ -75,7 +75,14 @@ bool FindGame(GameFiles& game) {
     fs::path assets = FindAssets();
     std::vector<fs::path> isos;
     std::error_code ec;
-    if (!assets.empty())
+    // local change (MX Unleashed port): --game <path> names the copy, a disc image or the folder of its files, instead
+    // of the assets folder; --prepare (a launcher's setup step) says what is wrong with it instead of asking
+    fs::path given = Argument(L"--game");
+    bool prepare = HasArgument(L"--prepare");
+    bool given_image = !given.empty() && !fs::is_directory(given, ec);
+    if (given_image) isos.push_back(given);
+    else if (!given.empty()) assets = given;
+    if (given.empty() && !assets.empty())
         for (auto& e : fs::directory_iterator(assets, ec)) {
             std::wstring ext = e.path().extension().wstring();
             std::transform(ext.begin(), ext.end(), ext.begin(), [](wchar_t c) { return wchar_t(std::towlower(c)); });
@@ -105,7 +112,8 @@ bool FindGame(GameFiles& game) {
     };
 
     std::vector<uint8_t> xbe;
-    if (!assets.empty() && ReadHostFile(assets / IMAGE_XBE, xbe) && consider(assets, std::move(xbe), nullptr)) return true;
+    if (!given_image && !assets.empty() && ReadHostFile(assets / IMAGE_XBE, xbe) && consider(assets, std::move(xbe), nullptr))
+        return true;
     for (const fs::path& iso : isos) {
         auto disc = std::make_unique<kernel::Disc>();
         std::string error;
@@ -120,6 +128,11 @@ bool FindGame(GameFiles& game) {
         if (consider(iso, std::move(xbe), std::move(disc))) return true;
     }
 
+    if (prepare) {
+        Say(other_name.empty() ? "wrong-input game It is not a disc image or a folder of the game: there is no " IMAGE_XBE " in it."
+                               : "wrong-input game It is a different release of the game than this port was made for.");
+        return false;
+    }
     if (other_name.empty()) {
         MessageBoxW(nullptr, kGame.missing, kGame.short_title, MB_ICONERROR);
         return false;

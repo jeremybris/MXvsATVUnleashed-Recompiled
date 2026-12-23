@@ -79,6 +79,18 @@ bool Widescreen();
 float FrameAspect();
 
 std::filesystem::path ExeDir();
+// local change (MX Unleashed port): launcher support (RecompLauncher). Without RECOMPLAUNCHER_DATA and the --game and
+// --prepare arguments everything is where and as it was.
+// Where the game writes its settings, saves, logs and caches: the folder a launcher names in RECOMPLAUNCHER_DATA,
+// else the exe's own folder.
+std::filesystem::path DataDir();
+bool Launched();                         // DataDir is a launcher's
+std::filesystem::path BuildDir();        // <exe>.dll and its stamp: build in a launcher's data folder, else beside the exe
+std::filesystem::path ShaderCacheDir();  // cache\shaders in a launcher's data folder, else shadercache beside the exe
+// the value of "--name value" or "--name=value" on the command line, empty without; and whether --name is there
+std::wstring Argument(const wchar_t* name);
+bool HasArgument(const wchar_t* name);
+void Say(const std::string& line);  // a UTF-8 line on standard output, for the launcher that runs --prepare
 // the game in assets (game_files.cpp): its folder and this executable's xbe, from the extracted files or a disc
 // image (.iso), which it mounts as D:; false after telling the player what is missing
 struct GameFiles {
@@ -90,6 +102,9 @@ std::string Sha1(const std::vector<uint8_t>& data);  // lower case hex
 // the recompiled code, <exe>.dll, built from the game in assets when missing or out of date (game_code.cpp) and
 // loaded; false after telling the player why the game cannot start, or when they chose not to start it yet
 bool PrepareGameCode(const GameFiles& game);
+// local change (MX Unleashed port): --prepare, a launcher's setup step. Builds the same code with no window and no
+// questions, saying "progress <0 to 1> <text>" lines as it goes; returns the process's exit code, 0 when built.
+int PrepareOnly(const GameFiles& game);
 int Instance();  // --instance N on the command line, 0 without: a second copy on this PC for system link tests
 void* Window();  // HWND
 // boot splash: GameInfo::splash .bmp or .png beside the exe, up before the game window

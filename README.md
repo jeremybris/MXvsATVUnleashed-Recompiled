@@ -4,6 +4,8 @@ An unofficial native PC port of the original Xbox version of MX vs. ATV Unleashe
 
 This port was created using the [Xbox XBE Recomp](https://github.com/TGP482/XboxXBE-Recomp) tool.
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 > [!NOTE]
 > This project does not include any game assets. You must provide the files from your own legally acquired copy of the game to install or build.
 
@@ -35,6 +37,12 @@ Known limits:
 - Run `MXvsATV.exe`. The first start compiles the game's code for your PC, this only happens once.
 - Recomp settings are under **Recomp** in the game's Options menu and in the pause menu during a race. F10 opens them anywhere. B or Escape closes them; changes to the monitor, display mode and resolution wait for Apply (A or Enter).
 - To close the game, choose **Quit Game** in the pause menu, or at the bottom of the Recomp settings, which also open from the main menu's Options. It asks for a second press within four seconds. Pause menus with a single column (championships, System Link) only have the one in the Recomp settings.
+
+### Options for launchers
+
+- `MXvsATV.exe --game "D:\Games\MX vs. ATV Unleashed.iso"` plays a copy where it is, a disc image or a folder with `default.xbe`, instead of the one in `assets`.
+- `--prepare`, with `--game`, only compiles the game's code: no window, progress on standard output, exit code 0 when it is ready.
+- With `RECOMPLAUNCHER_DATA` set to a folder, settings, saves, logs, caches, textures and the compiled code go there instead of beside the exe. [RecompLauncher](https://recomplauncher.com) sets it, and reads `recomplauncher.json`.
 
 ## Features
 
@@ -102,6 +110,9 @@ Install Visual Studio 2022 with **Desktop development with C++**, **C++ Clang to
 
 ### 4. Build the Project
 Run `build.bat`. The first build recompiles the game and takes a while. The exe is written to `out\build\release`.
+
+### 5. Pack a Release
+`release.bat v1.0.0` makes `MXvsATVUnleashed-Recompiled-v1.0.0-Windows-x64.zip`, with `recomplauncher.json` and without any game code.
 
 ## Credits
 

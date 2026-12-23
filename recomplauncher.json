@@ -1,0 +1,219 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "MX vs. ATV Unleashed - XBE Recomp",
+  "repo": "jeremybris/MXvsATVUnleashed-Recompiled",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your disc image (.iso) of MX vs. ATV Unleashed (USA) for the original Xbox, or a folder of its files with default.xbe",
+      "help": "Made from your own disc. A full disc dump and a trimmed image (XISO) can both be read. Other releases are not supported.",
+      "formats": [{ "type": "file", "extensions": ["iso"] }, { "type": "folder" }],
+      "check": { "xdvdfs": "default.xbe", "file": "default.xbe" },
+      "dumps": [
+        { "name": "USA", "size": 7825162240, "crc32": "56af8c61" },
+        { "name": "USA, trimmed XISO", "size": 1696858112, "crc32": "a58133c5" }
+      ]
+    }
+  ],
+  "start": {
+    "program": ["MXvsATV.exe"],
+    "args": ["--game={input:game}"]
+  },
+  "prepare": {
+    "program": ["MXvsATV.exe"],
+    "args": ["--prepare", "--game={input:game}"],
+    "label": "Building the game's code for this PC from your copy",
+    "done": ["{data}/build/MXvsATV_built.txt"]
+  },
+  "system": {
+    "windows": { "version": "10", "graphics": { "d3d11": "11_0" } }
+  },
+  "saves": ["{data}/hdd/E/UDATA", "{data}/hdd/E/TDATA"],
+  "config": [
+    {
+      "id": "main",
+      "format": "toml",
+      "file": [{ "path": "{data}/settings.toml" }]
+    }
+  ],
+  "looks": { "graphics_key": "renderer", "in": "main" },
+  "folders": {
+    "saves": [{ "path": "{data}/hdd/E" }],
+    "logs": [{ "path": "{data}/logs" }],
+    "textures": [{ "path": "{data}/textures" }],
+    "cache": [{ "path": "{data}/cache" }]
+  },
+  "exit_codes": {
+    "2": "It couldn't find your copy of the game, or the copy is a different release. Pick it again on the game's page."
+  },
+  "settings": [
+    {
+      "id": "display_mode", "label": "Display mode", "group": "Display",
+      "help": "Borderless covers the screen and always uses the desktop's size.",
+      "choices": [
+        { "label": "Fullscreen", "set": { "display_mode": "'fullscreen'" } },
+        { "label": "Borderless", "set": { "display_mode": "'borderless'" } },
+        { "label": "Windowed", "set": { "display_mode": "'windowed'" } }
+      ],
+      "defaults": { "display_mode": "'borderless'" }
+    },
+    {
+      "id": "resolution", "label": "Resolution", "group": "Display",
+      "help": "The size of the window, or of the picture in Fullscreen. Pick one your screen can show.",
+      "choices": [
+        { "label": "Desktop", "set": { "width": "0", "height": "0" } },
+        { "label": "1280 x 720", "set": { "width": "1280", "height": "720" } },
+        { "label": "1920 x 1080", "set": { "width": "1920", "height": "1080" } },
+        { "label": "2560 x 1440", "set": { "width": "2560", "height": "1440" } },
+        { "label": "3840 x 2160", "set": { "width": "3840", "height": "2160" } }
+      ],
+      "defaults": { "width": "0", "height": "0" }
+    },
+    {
+      "id": "widescreen", "label": "Widescreen", "group": "Display",
+      "help": "A wider picture shows more of the track to the sides. The menus and the race display are stretched to the width.",
+      "choices": [
+        { "label": "Fit to screen", "set": { "widescreen": "0" } },
+        { "label": "On (16:9)", "set": { "widescreen": "2" } },
+        { "label": "Off (4:3)", "set": { "widescreen": "1" } }
+      ],
+      "defaults": { "widescreen": "0" }
+    },
+    {
+      "id": "vsync", "label": "Vertical sync", "group": "Display",
+      "help": "Reduces screen tearing.",
+      "choices": [
+        { "label": "On", "set": { "vsync": "true" } },
+        { "label": "Off", "set": { "vsync": "false" } }
+      ],
+      "defaults": { "vsync": "true" }
+    },
+    {
+      "id": "renderer", "label": "Renderer", "group": "Graphics",
+      "help": "What draws the picture. Until you pick one, the game picks for your PC. One that fails to start gives way to another.",
+      "choices": [
+        { "label": "DirectX 12", "set": { "renderer": "'d3d12'" } },
+        { "label": "DirectX 11", "set": { "renderer": "'d3d11'" } },
+        { "label": "Vulkan", "set": { "renderer": "'vulkan'" } }
+      ],
+      "defaults": { "renderer": "'d3d12'" }
+    },
+    {
+      "id": "render_percent", "label": "Render resolution", "group": "Graphics",
+      "help": "The 3D picture's size as a percentage of the output's. Below 100 is faster and softer, above 100 is supersampling.",
+      "slider": { "key": "render_percent", "min": 20, "max": 200, "step": 5, "format": "%.0f" },
+      "defaults": { "render_percent": "100" }
+    },
+    {
+      "id": "msaa", "label": "Antialiasing (MSAA)", "group": "Graphics",
+      "help": "Smooths jagged edges.",
+      "choices": [
+        { "label": "Off", "set": { "msaa": "0" } },
+        { "label": "2x", "set": { "msaa": "2" } },
+        { "label": "4x", "set": { "msaa": "4" } },
+        { "label": "8x", "set": { "msaa": "8" } }
+      ],
+      "defaults": { "msaa": "0" }
+    },
+    {
+      "id": "anisotropic", "label": "Anisotropic filtering", "group": "Graphics",
+      "help": "Keeps the ground and other surfaces seen at a slant sharp into the distance.",
+      "choices": [
+        { "label": "Off", "set": { "anisotropic_filtering": "0" } },
+        { "label": "2x", "set": { "anisotropic_filtering": "2" } },
+        { "label": "4x", "set": { "anisotropic_filtering": "4" } },
+        { "label": "8x", "set": { "anisotropic_filtering": "8" } },
+        { "label": "16x", "set": { "anisotropic_filtering": "16" } }
+      ],
+      "defaults": { "anisotropic_filtering": "0" }
+    },
+    {
+      "id": "hdr", "label": "HDR output", "group": "HDR",
+      "help": "Used only on a display with HDR turned on in Windows.",
+      "choices": [
+        { "label": "On", "set": { "hdr_output": "true" } },
+        { "label": "Off", "set": { "hdr_output": "false" } }
+      ],
+      "defaults": { "hdr_output": "true" }
+    },
+    {
+      "id": "hdr_paper_white", "label": "Paper white", "group": "HDR",
+      "help": "How bright the ordinary picture is in HDR. Automatic uses Windows' SDR content brightness. The game's Recomp menu has a finer slider.",
+      "choices": [
+        { "label": "Automatic", "set": { "hdr_paper_white": "0" } },
+        { "label": "100 nits", "set": { "hdr_paper_white": "100" } },
+        { "label": "150 nits", "set": { "hdr_paper_white": "150" } },
+        { "label": "200 nits", "set": { "hdr_paper_white": "200" } },
+        { "label": "250 nits", "set": { "hdr_paper_white": "250" } },
+        { "label": "300 nits", "set": { "hdr_paper_white": "300" } },
+        { "label": "400 nits", "set": { "hdr_paper_white": "400" } },
+        { "label": "500 nits", "set": { "hdr_paper_white": "500" } }
+      ],
+      "defaults": { "hdr_paper_white": "0", "hdr_output": "true" },
+      "when": { "hdr_output": "true" }
+    },
+    {
+      "id": "hdr_peak", "label": "Peak brightness", "group": "HDR",
+      "help": "How bright the highlights get in HDR. Automatic uses the peak the display reports. The game's Recomp menu has a finer slider.",
+      "choices": [
+        { "label": "Automatic", "set": { "hdr_peak": "0" } },
+        { "label": "400 nits", "set": { "hdr_peak": "400" } },
+        { "label": "600 nits", "set": { "hdr_peak": "600" } },
+        { "label": "800 nits", "set": { "hdr_peak": "800" } },
+        { "label": "1000 nits", "set": { "hdr_peak": "1000" } },
+        { "label": "1500 nits", "set": { "hdr_peak": "1500" } },
+        { "label": "2000 nits", "set": { "hdr_peak": "2000" } },
+        { "label": "4000 nits", "set": { "hdr_peak": "4000" } }
+      ],
+      "defaults": { "hdr_peak": "0", "hdr_output": "true" },
+      "when": { "hdr_output": "true" }
+    },
+    {
+      "id": "audio_output", "label": "Audio mode", "group": "General",
+      "help": "Automatic follows your sound device.",
+      "choices": [
+        { "label": "Automatic", "set": { "audio_output": "0" } },
+        { "label": "Mono", "set": { "audio_output": "3" } },
+        { "label": "Stereo", "set": { "audio_output": "1" } },
+        { "label": "5.1 surround", "set": { "audio_output": "2" } }
+      ],
+      "defaults": { "audio_output": "0" }
+    },
+    {
+      "id": "pause_on_focus_loss", "label": "Pause in the background", "group": "General",
+      "help": "Stops the game and its sound while another window is in front.",
+      "choices": [
+        { "label": "On", "set": { "pause_on_focus_loss": "true" } },
+        { "label": "Off", "set": { "pause_on_focus_loss": "false" } }
+      ],
+      "defaults": { "pause_on_focus_loss": "true" }
+    },
+    {
+      "id": "colour_blind", "label": "Colour blind mode", "group": "General",
+      "choices": [
+        { "label": "Off", "set": { "colour_blind": "0" } },
+        { "label": "Protanopia", "set": { "colour_blind": "1" } },
+        { "label": "Deuteranopia", "set": { "colour_blind": "2" } },
+        { "label": "Tritanopia", "set": { "colour_blind": "3" } }
+      ],
+      "defaults": { "colour_blind": "0" }
+    },
+    {
+      "id": "custom_textures", "label": "Texture replacement", "group": "Advanced",
+      "help": "Replaces the game's textures with the .dds or .png images in the replacement folder of the textures folder.",
+      "choices": [
+        { "label": "On", "set": { "custom_textures": "true" } },
+        { "label": "Off", "set": { "custom_textures": "false" } }
+      ],
+      "defaults": { "custom_textures": "true" }
+    }
+  ],
+  "groups": [{ "id": "Advanced", "advanced": true }],
+  "actions": [
+    { "id": "saves", "label": "Open Saves Folder", "open": "saves" },
+    { "id": "textures", "label": "Open Textures Folder", "help": "Replacement textures go in its replacement folder.", "open": "textures" },
+    { "id": "logs", "label": "Open Logs Folder", "help": "The log of the last run, to attach to a problem report.", "open": "logs" },
+    { "id": "shaders", "label": "Clear Shader Cache", "help": "The shaders are made again the next time you play.", "clear": "cache/shaders" }
+  ]
+}
