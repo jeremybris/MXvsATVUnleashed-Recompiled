@@ -1,7 +1,16 @@
 // controllers through SDL: Xbox, PlayStation and Switch pads read into the console controller's report
 #include "core/input.h"
 
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+
 #include <algorithm>
+#include <cstdlib>
 #include <iterator>
 #include <mutex>
 #include <utility>
@@ -53,6 +62,33 @@ void UpdatePads() {
     }
 }
 
+// the console controller's report from one controller, g_lock held
+Pad Read(SDL_Gamepad* pad) {
+    Pad p;
+    p.connected = true;
+    constexpr SDL_GamepadButton kButtons[] = {
+        SDL_GAMEPAD_BUTTON_DPAD_UP,   SDL_GAMEPAD_BUTTON_DPAD_DOWN,  SDL_GAMEPAD_BUTTON_DPAD_LEFT,
+        SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_GAMEPAD_BUTTON_START,     SDL_GAMEPAD_BUTTON_BACK,
+        SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_RIGHT_STICK};
+    for (int i = 0; i < 8; i++) p.buttons |= uint16_t(SDL_GetGamepadButton(pad, kButtons[i]) << i);
+    // A B X Y black white
+    constexpr SDL_GamepadButton kAnalog[] = {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST,
+                                             SDL_GAMEPAD_BUTTON_WEST,  SDL_GAMEPAD_BUTTON_NORTH,
+                                             SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER};
+    for (int i = 0; i < 6; i++) p.analog[i] = SDL_GetGamepadButton(pad, kAnalog[i]) ? 0xFF : 0;
+    auto axis = [&](SDL_GamepadAxis a) { return int(SDL_GetGamepadAxis(pad, a)); };
+    // 0 to 32767 into 0 to 255
+    p.analog[6] = uint8_t(std::max(axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER), 0) >> 7);
+    p.analog[7] = uint8_t(std::max(axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER), 0) >> 7);
+    // SDL's sticks have y down
+    // not plain negation: -32768 has no positive
+    p.lx = int16_t(axis(SDL_GAMEPAD_AXIS_LEFTX));
+    p.ly = int16_t(-1 - axis(SDL_GAMEPAD_AXIS_LEFTY));
+    p.rx = int16_t(axis(SDL_GAMEPAD_AXIS_RIGHTX));
+    p.ry = int16_t(-1 - axis(SDL_GAMEPAD_AXIS_RIGHTY));
+    return p;
+}
+
 }  // namespace
 
 void Init() {
@@ -85,32 +121,30 @@ Pad Poll(int port) {
     {
         std::lock_guard lock(g_lock);
         UpdatePads();
-        if (SDL_Gamepad* pad = port >= 0 && port < 4 ? g_pads[port] : nullptr) {
-            p.connected = true;
-            constexpr SDL_GamepadButton kButtons[] = {
-                SDL_GAMEPAD_BUTTON_DPAD_UP,   SDL_GAMEPAD_BUTTON_DPAD_DOWN,  SDL_GAMEPAD_BUTTON_DPAD_LEFT,
-                SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_GAMEPAD_BUTTON_START,     SDL_GAMEPAD_BUTTON_BACK,
-                SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_RIGHT_STICK};
-            for (int i = 0; i < 8; i++) p.buttons |= uint16_t(SDL_GetGamepadButton(pad, kButtons[i]) << i);
-            // A B X Y black white
-            constexpr SDL_GamepadButton kAnalog[] = {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST,
-                                                     SDL_GAMEPAD_BUTTON_WEST,  SDL_GAMEPAD_BUTTON_NORTH,
-                                                     SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER};
-            for (int i = 0; i < 6; i++) p.analog[i] = SDL_GetGamepadButton(pad, kAnalog[i]) ? 0xFF : 0;
-            auto axis = [&](SDL_GamepadAxis a) { return int(SDL_GetGamepadAxis(pad, a)); };
-            // 0 to 32767 into 0 to 255
-            p.analog[6] = uint8_t(std::max(axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER), 0) >> 7);
-            p.analog[7] = uint8_t(std::max(axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER), 0) >> 7);
-            // SDL's sticks have y down
-            // not plain negation: -32768 has no positive
-            p.lx = int16_t(axis(SDL_GAMEPAD_AXIS_LEFTX));
-            p.ly = int16_t(-1 - axis(SDL_GAMEPAD_AXIS_LEFTY));
-            p.rx = int16_t(axis(SDL_GAMEPAD_AXIS_RIGHTX));
-            p.ry = int16_t(-1 - axis(SDL_GAMEPAD_AXIS_RIGHTY));
-        }
+        if (SDL_Gamepad* pad = port >= 0 && port < 4 ? g_pads[port] : nullptr) p = Read(pad);
     }
     if (app::kGame.pad) app::kGame.pad(port, p);
     return p;
+}
+
+Pad PollPanel() {
+    Pad all;
+    if (GetForegroundWindow() == app::Window()) {  // not while the player is in another program
+        std::lock_guard lock(g_lock);
+        UpdatePads();
+        for (SDL_Gamepad* pad : g_pads) {
+            if (!pad) continue;
+            Pad p = Read(pad);
+            all.connected = true;
+            all.buttons |= p.buttons;
+            for (int i = 0; i < 8; i++) all.analog[i] = std::max(all.analog[i], p.analog[i]);
+            // of a stick on several controllers, the one pushed furthest
+            for (auto axis : {&Pad::lx, &Pad::ly, &Pad::rx, &Pad::ry})
+                if (std::abs(int(p.*axis)) > std::abs(int(all.*axis))) all.*axis = p.*axis;
+        }
+    }
+    if (app::kGame.panel_pad) app::kGame.panel_pad(all);
+    return all;
 }
 
 bool AnyController() { return SDL_HasGamepad(); }

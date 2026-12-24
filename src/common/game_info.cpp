@@ -3,6 +3,7 @@
 
 void MxPadInput(int port, input::Pad& pad);  // pad_input.cpp
 void MxInit();                               // widescreen.cpp
+void MxPanelPad(input::Pad& pad);            // pad_input.cpp
 float MxFrameAspect();
 extern uint32_t g_mx_widescreen;
 
@@ -27,4 +28,5 @@ const app::GameInfo app::kGame = {
     .pad = MxPadInput,                    // keyboard as port 0, scripted pad (pad_input.cpp)
     .rumble = nullptr,                    // changes a rumble before it is set
     .frame_aspect = MxFrameAspect,        // the shape the frame is shown at
+    .panel_pad = MxPanelPad,              // the scripted pad works the settings panel too
 };

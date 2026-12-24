@@ -72,6 +72,8 @@ Known limits:
 ### Controller
 Supports Xbox, PlayStation and Switch controllers, with hot plugging and rumble.
 
+In the Recomp settings, the D-pad or left stick moves and changes values, A picks the next value or applies a waiting display change, and B closes.
+
 ### Keyboard
 
 | Key | Xbox | Key | Xbox |

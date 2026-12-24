@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -44,11 +45,9 @@ struct Step {
 };
 
 std::vector<Step> g_script;
-bool g_script_loaded = false;
 std::chrono::steady_clock::time_point g_start;
 
 void LoadScript() {
-    g_script_loaded = true;
     g_start = std::chrono::steady_clock::now();
     if (const char* t0 = std::getenv("MX_INPUT_T0"); t0 && *t0) {
         using namespace std::chrono;
@@ -113,10 +112,9 @@ int16_t Axis(int dir, int16_t current) { return dir > 0 ? 32767 : dir < 0 ? -327
 
 #include "app/panel.h"
 
-static void ReadPad(int port, input::Pad& p) {
-    if (port != 0) return;
-    if (!g_script_loaded) LoadScript();
-
+static void ReadScript(input::Pad& p) {
+    static std::once_flag loaded;  // the game and the settings panel read on threads of their own
+    std::call_once(loaded, LoadScript);
     if (!g_script.empty()) {
         double t = std::chrono::duration<double>(std::chrono::steady_clock::now() - g_start).count();
         p.connected = true;
@@ -130,6 +128,13 @@ static void ReadPad(int port, input::Pad& p) {
             p.ry = Axis(s.ry, p.ry);
         }
     }
+}
+
+void MxPanelPad(input::Pad& p) { ReadScript(p); }
+
+static void ReadPad(int port, input::Pad& p) {
+    if (port != 0) return;
+    ReadScript(p);
 
     // the keyboard is always a controller in port 0, so the game finds a pad on a PC without one
     p.connected = true;

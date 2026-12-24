@@ -427,11 +427,18 @@ bool FillFocused() {
     return true;
 }
 
-// the focused row's arrow keys and dpad, as a step
+// the focused row's arrow keys, which the controller's dpad and left stick are too (FeedPad), as a step
 int FocusedStep() {
-    bool left = ImGui::IsKeyPressed(ImGuiKey_LeftArrow) || ImGui::IsKeyPressed(ImGuiKey_GamepadDpadLeft);
-    bool right = ImGui::IsKeyPressed(ImGuiKey_RightArrow) || ImGui::IsKeyPressed(ImGuiKey_GamepadDpadRight);
-    return int(right) - int(left);
+    return int(ImGui::IsKeyPressed(ImGuiKey_RightArrow)) - int(ImGui::IsKeyPressed(ImGuiKey_LeftArrow));
+}
+
+// A or Enter on a row (local change, MX Unleashed port): applies the display changes that wait for it, else the row's
+// next value, as a step. A click does neither, the arrows are there for it
+int PickedRow() {
+    if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) return 0;
+    if (!g_display_held) return 1;
+    ApplyHeld();
+    return 0;
 }
 
 // the value centred between its arrows; a click on one is a step
@@ -482,8 +489,8 @@ int DrawSlider(const Row& r, bool live) {
     ImGui::PushID(r.label);
     int step = 0;
     bool picked = ImGui::Selectable("##row", false, ImGuiSelectableFlags_AllowOverlap, ImVec2(box.row_w, box.row_h));
-    if (picked && g_display_held && !ImGui::IsMouseReleased(ImGuiMouseButton_Left)) ApplyHeld();
-    if (FillFocused()) step = FocusedStep();
+    if (picked) step = PickedRow();
+    if (FillFocused() && !picked) step = FocusedStep();
     RowLabel(box, r.label);
     SliderBar(box, r.id, live);
     if (int clicked = ValueBlock(box, SliderText(r.id, Get()).c_str())) step = clicked;
@@ -550,6 +557,8 @@ void DrawTabs() {
     ImGui::PushStyleColor(ImGuiCol_TabSelected, g_colors.selected);
     ImGui::PushStyleColor(ImGuiCol_TabSelectedOverline, g_colors.border);
     ImGui::PushStyleVar(ImGuiStyleVar_TabRounding, 0.0f);
+    // local change (MX Unleashed port): the highlight stays on the rows, or it starts here when the panel opens again
+    ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
     if (ImGui::BeginTabBar("##pages")) {
         float gaps = ImGui::GetStyle().ItemInnerSpacing.x * float(count - 1);
         float w = (ImGui::GetContentRegionAvail().x - gaps) / float(count);
@@ -565,6 +574,7 @@ void DrawTabs() {
         }
         ImGui::EndTabBar();
     }
+    ImGui::PopItemFlag();
     ImGui::PopStyleVar();
     ImGui::PopStyleColor(4);
 }
@@ -578,7 +588,7 @@ void RestorePage() {
 void DrawButtons() {
     ImGui::AlignTextToFramePadding();
     // local change (MX Unleashed port): the controller and the keyboard reach the Apply button only past the last row
-    ImGui::TextUnformatted(g_display_held ? "A / Enter: apply" : g_hint);
+    ImGui::TextUnformatted(g_display_held ? "A / Enter: apply" : *g_hint ? g_hint : "Left / Right: change");
     ImGui::SameLine();
     const Tab* tab = GameTab();
     bool settings = !tab || tab->restore;
@@ -736,10 +746,9 @@ int OptionRow(const char* label, const char* value) {
     RowBox box = MeasureRow();
     ImGui::PushID(label);
     int step = 0;
-    // local change (MX Unleashed port): A or Enter on any row applies the display changes that wait for it
     bool picked = ImGui::Selectable("##row", false, ImGuiSelectableFlags_AllowOverlap, ImVec2(box.row_w, box.row_h));
-    if (picked && g_display_held && !ImGui::IsMouseReleased(ImGuiMouseButton_Left)) ApplyHeld();
-    if (FillFocused()) step = FocusedStep();
+    if (picked) step = PickedRow();
+    if (FillFocused() && !picked) step = FocusedStep();
     RowLabel(box, label);
     if (int clicked = ValueBlock(box, value)) step = clicked;
     ImGui::PopID();
@@ -759,6 +768,33 @@ bool ButtonRow(const char* label) {
     return picked;
 }
 
+// The controllers the game has, given to ImGui as its gamepad (local change, MX Unleashed port): its own reading knows
+// only the first XInput one, and moves by the D-pad alone. Fed while the panel is closed too, so a button that opened it
+// is not a new press
+void FeedPad() {
+    ImGuiIO& io = ImGui::GetIO();
+    io.BackendFlags |= ImGuiBackendFlags_HasGamepad;  // looked at in the next frame; no controller is one at rest
+    input::Pad pad = input::PollPanel();
+    // the left stick as the D-pad, along the axis it is pushed furthest; let go at a lower point than it takes hold
+    static int stick = -1;  // up, down, left, right as in Pad::buttons
+    int x = pad.lx, y = pad.ly, push = std::max(std::abs(x), std::abs(y));
+    if (push < (stick < 0 ? 18000 : 12000)) stick = -1;
+    else if (std::abs(y) > std::abs(x)) stick = y > 0 ? 0 : 1;
+    else stick = x < 0 ? 2 : 3;
+    uint32_t held = pad.buttons | (stick < 0 ? 0u : 1u << stick);
+    // As arrow keys: for a gamepad's directions ImGui lets go of an item as wide as its window, which every row is. Only
+    // what changes is sent, or the keyboard's own arrows would be let go each frame
+    static uint32_t sent = 0;
+    constexpr ImGuiKey kArrows[] = {ImGuiKey_UpArrow, ImGuiKey_DownArrow, ImGuiKey_LeftArrow, ImGuiKey_RightArrow};
+    for (int i = 0; i < 4; i++)
+        if ((held ^ sent) >> i & 1) io.AddKeyEvent(kArrows[i], (held >> i & 1) != 0);
+    sent = held;
+    // A B X Y black white; Y and X hold ImGui's window list and text entry, which the panel has no use for
+    constexpr std::pair<int, ImGuiKey> kAnalog[] = {{0, ImGuiKey_GamepadFaceDown}, {1, ImGuiKey_GamepadFaceRight},
+                                                    {4, ImGuiKey_GamepadR1},       {5, ImGuiKey_GamepadL1}};
+    for (auto [i, key] : kAnalog) io.AddKeyEvent(key, pad.analog[i] > 30);
+}
+
 bool IsOpen() { return g_open.load(std::memory_order_relaxed); }
 
 void Toggle() {
@@ -774,6 +810,7 @@ void Draw(double) {
     else io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
     io.KeyRepeatRate = 0.1f;  // held arrows step ten times a second, ImGui's twenty is too fast for settings
     io.FontGlobalScale = std::max(1.0f, io.DisplaySize.y / 720.0f);
+    FeedPad();
     if (!IsOpen()) return;
     DrawPanel();
 }
