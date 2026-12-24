@@ -88,6 +88,7 @@ In the Recomp settings, the D-pad or left stick moves and changes values, A pick
 ### General
 - **Pause On Focus Loss** - Pauses the game and its sound while the window is in the background or minimized.
 - **Audio Mode** - Plays in 5.1 surround, stereo or mono, picked automatically by default.
+- **Skip Intro Videos** - Starts the game at the safety notice, without the two logo videos. On by default; a change counts from the next start.
 
 ### Miscellaneous
 - **Boot Splash** - Place a `splash.png` (or `.bmp`) beside the exe to display a splash screen at launch.

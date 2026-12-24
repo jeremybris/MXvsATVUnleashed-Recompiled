@@ -181,6 +181,15 @@
       "defaults": { "audio_output": "0" }
     },
     {
+      "id": "skip_intro", "label": "Skip intro videos", "group": "General",
+      "help": "Leaves out the two logo videos when the game starts.",
+      "choices": [
+        { "label": "On", "set": { "skip_intro": "true" } },
+        { "label": "Off", "set": { "skip_intro": "false" } }
+      ],
+      "defaults": { "skip_intro": "true" }
+    },
+    {
       "id": "pause_on_focus_loss", "label": "Pause in the background", "group": "General",
       "help": "Stops the game and its sound while another window is in front.",
       "choices": [

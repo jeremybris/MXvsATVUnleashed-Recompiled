@@ -7,6 +7,7 @@
 #include "app/panel.h"
 
 uint32_t g_mx_widescreen = 0;  // settings.toml, widescreen: 0 the output's own shape, 1 off (4:3), 2 16:9
+bool g_mx_skip_intro = true;   // settings.toml, skip_intro: starts at the safety notice, without the logo videos
 
 namespace {
 
@@ -21,7 +22,16 @@ void DrawRow() {
     }
 }
 
+void DrawIntroRow() {
+    if (app::panel::OptionRow("SKIP INTRO VIDEOS", g_mx_skip_intro ? "ON" : "OFF")) {
+        g_mx_skip_intro = !g_mx_skip_intro;
+        app::Save();
+    }
+}
+
 }  // namespace
+
+bool MxSkipIntro() { return g_mx_skip_intro; }
 
 // any thread. Never narrower than the game's own 4:3, which its menus are laid out for
 float MxFrameAspect() {
@@ -36,6 +46,7 @@ bool MxWide() { return MxFrameAspect() > kStandard * 1.01f; }
 // GameInfo::init
 void MxInit() {
     app::panel::AddRows({"RESOLUTION", DrawRow, [] { g_mx_widescreen = 0; }});
+    app::panel::AddRows({"AUDIO MODE", DrawIntroRow, [] { g_mx_skip_intro = true; }});
     // the game's own colours: black, steel, white, and the orange of a selected entry
     app::panel::Colors c;
     c.background = {0.03f, 0.05f, 0.09f, 0.95f};

@@ -23,6 +23,8 @@
 
 using namespace kernel;
 
+bool MxSkipIntro();  // src/common/widescreen.cpp
+
 namespace {
 
 constexpr char kName[] = "Recomp";       // the entry, as the page files name it
@@ -286,6 +288,19 @@ bool EditPausePlaces(Page& page) {
     return true;
 }
 
+// FrontEnd.pag, the front end's pages: each logo video of the start is a page, and the safety notice after them another.
+// The game asks for the first by name, so that one is given the notice instead of its video
+bool EditIntro(Page& page) {
+    const char* const first = "THQ Splash";
+    const char* const notice = "Safety Screen";
+    for (const char* key : {"MainLayer", "Layer", "NextPage"}) {
+        std::string value = page.Value(page.Section(notice), key);
+        if (value.empty() || page.Value(page.Section(first), key).empty()) return false;
+        page.Set(first, key, value.find(' ') == std::string::npos ? value : "\"" + value + "\"");
+    }
+    return true;
+}
+
 using Edit = bool (*)(Page&);
 
 Edit EditFor(const char* path) {
@@ -293,6 +308,7 @@ Edit EditFor(const char* path) {
     name = name ? name + 1 : path;
     const char* dot = std::strrchr(name, '.');
     if (!dot) return nullptr;
+    if (!_stricmp(name, "FrontEnd.pag")) return MxSkipIntro() ? EditIntro : nullptr;
     bool components = !_stricmp(dot, ".lyr"), places = !_stricmp(dot, ".lyt");
     if (!_strnicmp(name, "MXOptions.", 10)) return components ? EditOptions : places ? EditOptionsPlaces : nullptr;
     if (_strnicmp(name, "PauseMain", 9) || (!components && !places)) return nullptr;
@@ -322,7 +338,7 @@ void MxPageFileText(X86Context& ctx, uint8_t* base) {
     uint32_t size = R32(ctx.esp + 0x10);
     Page page(std::string(Str(ctx.ebp), size));
     if (!edit(page)) {
-        LOGE("recomp menu: %s is not laid out as expected, no entry of the port there", path);
+        LOGE("recomp menu: %s is not laid out as expected, left as it is", path);
         return;
     }
     std::string text = page.Text();
@@ -330,7 +346,7 @@ void MxPageFileText(X86Context& ctx, uint8_t* base) {
         LOGE("recomp menu: no room for the port's entry in %s", path);
         return;
     }
-    LOGI("recomp menu: entry added to %s", path);
+    LOGI("recomp menu: %s edited", path);
     std::memcpy(HostPtr(ctx.ebp), text.data(), text.size());
     W32(ctx.esp + 0x10, uint32_t(text.size()));
 }
