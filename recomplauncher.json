@@ -27,8 +27,14 @@
     "done": ["{data}/build/MXvsATV_built.txt"]
   },
   "system": {
-    "windows": { "version": "10", "graphics": { "d3d11": "11_0" } },
-    "linux": { "glibc": "2.34", "graphics": { "vulkan": "1.3" } }
+    "windows": {
+      "version": "10", "graphics": { "d3d11": "11_0" },
+      "minimum": { "os": "Windows 10 64-bit", "gpu": "Support for Direct3D 12, Direct3D 11 or Vulkan 1.3" }
+    },
+    "linux": {
+      "glibc": "2.34", "graphics": { "vulkan": "1.3" },
+      "minimum": { "os": "64-bit x86 Linux with glibc 2.34", "gpu": "Support for Vulkan 1.3" }
+    }
   },
   "saves": ["{data}/hdd/E/UDATA", "{data}/hdd/E/TDATA"],
   "config": [
