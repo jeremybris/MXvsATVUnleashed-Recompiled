@@ -7,7 +7,7 @@
     {
       "id": "game",
       "label": "Your disc image (.iso) of MX vs. ATV Unleashed (USA) for the original Xbox, or a folder of its files with default.xbe",
-      "help": "Made from your own disc. A full disc dump and a trimmed image (XISO) can both be read. Other releases are not supported.",
+      "help": "Made from your own disc. A full disc dump and a trimmed image (XISO) can both be read. Other releases are not supported. On Linux, building the game's code from it needs the clang compiler installed.",
       "formats": [{ "type": "file", "extensions": ["iso"] }, { "type": "folder" }],
       "check": { "xdvdfs": "default.xbe", "file": "default.xbe" },
       "dumps": [
@@ -17,17 +17,18 @@
     }
   ],
   "start": {
-    "program": ["MXvsATV.exe"],
+    "program": ["MXvsATV.exe", "MXvsATV"],
     "args": ["--game={input:game}"]
   },
   "prepare": {
-    "program": ["MXvsATV.exe"],
+    "program": ["MXvsATV.exe", "MXvsATV"],
     "args": ["--prepare", "--game={input:game}"],
     "label": "Building the game's code for this PC from your copy",
     "done": ["{data}/build/MXvsATV_built.txt"]
   },
   "system": {
-    "windows": { "version": "10", "graphics": { "d3d11": "11_0" } }
+    "windows": { "version": "10", "graphics": { "d3d11": "11_0" } },
+    "linux": { "glibc": "2.34", "graphics": { "vulkan": "1.3" } }
   },
   "saves": ["{data}/hdd/E/UDATA", "{data}/hdd/E/TDATA"],
   "config": [
@@ -91,7 +92,7 @@
     },
     {
       "id": "renderer", "label": "Renderer", "group": "Graphics",
-      "help": "What draws the picture. Until you pick one, the game picks for your PC. One that fails to start gives way to another.",
+      "help": "What draws the picture. Until you pick one, the game picks for your PC. One that fails to start gives way to another. Linux always uses Vulkan.",
       "choices": [
         { "label": "DirectX 12", "set": { "renderer": "'d3d12'" } },
         { "label": "DirectX 11", "set": { "renderer": "'d3d11'" } },
@@ -130,7 +131,7 @@
     },
     {
       "id": "hdr", "label": "HDR output", "group": "HDR",
-      "help": "Used only on a display with HDR turned on in Windows.",
+      "help": "Used only on a display with HDR turned on in Windows. Not on Linux.",
       "choices": [
         { "label": "On", "set": { "hdr_output": "true" } },
         { "label": "Off", "set": { "hdr_output": "false" } }

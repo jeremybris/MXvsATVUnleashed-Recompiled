@@ -21,6 +21,12 @@
 #include "kernel/memory.h"
 #include "xdk/hle.h"
 
+#ifndef _WIN32
+#include <strings.h>
+#define _stricmp strcasecmp
+#define _strnicmp strncasecmp
+#endif
+
 using namespace kernel;
 
 bool MxSkipIntro();  // src/common/widescreen.cpp
@@ -289,15 +295,19 @@ bool EditPausePlaces(Page& page) {
 }
 
 // FrontEnd.pag, the front end's pages: each logo video of the start is a page, and the safety notice after them another.
-// The game asks for the first by name, so that one is given the notice instead of its video
+// The game asks for the first by name, so that one shows the notice's picture instead of its video and goes on to the
+// notice at once. The notice's own page must be passed through: its class has the menus' sounds and materials loaded.
 bool EditIntro(Page& page) {
     const char* const first = "THQ Splash";
     const char* const notice = "Safety Screen";
-    for (const char* key : {"MainLayer", "Layer", "NextPage"}) {
+    if (page.Value(page.Section(first), "NextPage").empty()) return false;
+    for (const char* key : {"MainLayer", "Layer"}) {
         std::string value = page.Value(page.Section(notice), key);
         if (value.empty() || page.Value(page.Section(first), key).empty()) return false;
-        page.Set(first, key, value.find(' ') == std::string::npos ? value : "\"" + value + "\"");
+        page.Set(first, key, value);
     }
+    page.Set(first, "NextPage", std::string("\"") + notice + "\"");
+    page.lines.insert(page.lines.begin() + ptrdiff_t(page.Section(first).first), "MaxWaitTime = 0.0");
     return true;
 }
 

@@ -448,10 +448,12 @@ bool Link(const Target& target, Processes& run) {
 
 bool Build(std::vector<Target>& targets) {
     Processes run;
-    // local change (MX Unleashed port): the old stamp goes first, so a build cut short never passes for a finished one
+    // local change (MX Unleashed port): the old DLL goes first, then its stamp, so a build cut short never passes for a
+    // finished one. A DLL in use stays, and its old stamp still says it is out of date
     for (const Target& target : targets) {
         std::error_code ec;
-        fs::remove(StampFile(*target.image), ec);
+        fs::remove(CodeDll(*target.image), ec);
+        if (!ec) fs::remove(StampFile(*target.image), ec);
     }
     if (!Translate(targets, run)) return false;
     std::vector<Job> jobs;

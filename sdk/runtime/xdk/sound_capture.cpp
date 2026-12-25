@@ -7,6 +7,10 @@
 #include <system_error>
 #include <utility>
 
+#ifndef _WIN32
+#include <windows.h>  // _wfopen, from compat/linux
+#endif
+
 #include "audio/audio.h"
 #include "core/log.h"
 #include "gpu/capture.h"

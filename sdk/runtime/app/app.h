@@ -91,6 +91,21 @@ std::filesystem::path ShaderCacheDir();  // cache\shaders in a launcher's data f
 std::wstring Argument(const wchar_t* name);
 bool HasArgument(const wchar_t* name);
 void Say(const std::string& line);  // a UTF-8 line on standard output, for the launcher that runs --prepare
+void Tell(const wchar_t* text);     // a message the player must see: a box
+bool Ask(const wchar_t* text);      // a warning the player answers Yes or No to, No the default
+#ifndef _WIN32
+// Linux: the window is SDL's, which the Vulkan renderer and the shared code reach through these (app/linux.cpp)
+std::vector<const char*> VulkanInstanceExtensions();
+bool CreateVulkanSurface(void* instance, void* surface_out);  // VkInstance, VkSurfaceKHR*
+Mode WindowPixels();                                          // the window's drawable size, 0 x 0 while minimized
+bool WindowInFront();                                         // shown, not minimized and with the keyboard focus
+std::vector<Mode> MonitorModes(const std::string& device);    // what a Monitor::device can show
+void UiNewFrame();                                            // ImGui's platform frame
+bool KeyHeld(int vk);                                         // by its Windows code, held while the window has the focus
+std::vector<std::string> Arguments();                         // the command line after the program
+std::wstring Wide(const std::string& utf8);
+std::filesystem::path ArgumentPath(const std::string& name);   // Argument, byte for byte
+#endif
 // the game in assets (game_files.cpp): its folder and this executable's xbe, from the extracted files or a disc
 // image (.iso), which it mounts as D:; false after telling the player what is missing
 struct GameFiles {
@@ -106,7 +121,8 @@ bool PrepareGameCode(const GameFiles& game);
 // questions, saying "progress <0 to 1> <text>" lines as it goes; returns the process's exit code, 0 when built.
 int PrepareOnly(const GameFiles& game);
 int Instance();  // --instance N on the command line, 0 without: a second copy on this PC for system link tests
-void* Window();  // HWND
+void* Window();  // HWND; SDL_Window* on Linux
+void Quit();     // any thread: closes the game window, which ends the game
 // boot splash: GameInfo::splash .bmp or .png beside the exe, up before the game window
 bool OpenSplash();        // window thread, at launch; false without one, and the game window opens at once
 void SplashFirstFrame();  // the game's first Swap: waits out the splash's minimum, then opens the game window

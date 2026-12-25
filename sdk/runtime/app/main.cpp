@@ -297,6 +297,12 @@ void Say(const std::string& line) {
     WriteFile(out, text.data(), DWORD(text.size()), &written, nullptr);
 }
 
+void Tell(const wchar_t* text) { MessageBoxW(nullptr, text, kGame.short_title, MB_ICONERROR); }
+
+bool Ask(const wchar_t* text) {
+    return MessageBoxW(nullptr, text, kGame.short_title, MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2) == IDYES;
+}
+
 int Instance() {
     static const int n = [] {
         const wchar_t* p = std::wcsstr(GetCommandLineW(), L"--instance");
@@ -306,6 +312,8 @@ int Instance() {
 }
 
 void* Window() { return g_hwnd; }
+
+void Quit() { PostMessageW(g_hwnd, WM_CLOSE, 0, 0); }
 
 std::recursive_mutex& UiLock() {
     static std::recursive_mutex m;

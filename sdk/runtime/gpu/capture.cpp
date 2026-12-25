@@ -1,6 +1,7 @@
 #include "gpu/capture.h"
 
 #include <cstdarg>
+#include <ctime>
 #include <system_error>
 #include <utility>
 
@@ -17,10 +18,9 @@
 namespace gpu {
 
 std::filesystem::path CaptureFolder(const std::string& prefix) {
-    SYSTEMTIME t;
-    GetLocalTime(&t);
+    std::time_t now = std::time(nullptr);
     char stamp[32];
-    std::snprintf(stamp, sizeof(stamp), "%02u%02u%02u", t.wHour, t.wMinute, t.wSecond);
+    std::strftime(stamp, sizeof(stamp), "%H%M%S", std::localtime(&now));
     std::filesystem::path root = diag::CaptureDir();
     if (root.empty()) root = "captures";
     std::error_code ec;

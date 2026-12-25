@@ -8,7 +8,11 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <pthread.h>
+#endif
 #include <smmintrin.h>
 
 #include <algorithm>
@@ -339,7 +343,12 @@ private:
 
     // the first renderer in order that starts, skip aside, and none an extension rules out; the settings keep it
     bool StartOther(app::Renderer skip) {
-        for (app::Renderer r : {app::Renderer::D3D12, app::Renderer::D3D11, app::Renderer::Vulkan}) {
+#ifdef _WIN32
+        constexpr app::Renderer kEach[] = {app::Renderer::D3D12, app::Renderer::D3D11, app::Renderer::Vulkan};
+#else
+        constexpr app::Renderer kEach[] = {app::Renderer::Vulkan};
+#endif
+        for (app::Renderer r : kEach) {
             if (r == skip || Renderer(r) != r) continue;
             inner_.reset();
             inner_ = CreateRenderer(r);
@@ -550,10 +559,14 @@ private:
     }
 
     void Run() {
+#ifdef _WIN32
         using SetDescription = HRESULT(WINAPI*)(HANDLE, PCWSTR);
         if (auto set = reinterpret_cast<SetDescription>(
                 reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "SetThreadDescription"))))
             set(GetCurrentThread(), L"render");
+#else
+        pthread_setname_np(pthread_self(), "render");
+#endif
         for (;;) {
             Batch* b;
             {

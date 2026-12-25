@@ -1,6 +1,7 @@
 // The game in its folder, assets unless the config's [xbe] path names another: its files, or a disc image (.iso) with
 // this executable's xbe on it. The xbe must be the one this executable was recompiled from; another release's would run
 // its own data under this code.
+#ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -8,6 +9,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#endif
 
 #include <algorithm>
 #include <cwctype>
@@ -48,6 +50,15 @@ bool Runs(const std::string& sha) {
     return false;
 }
 
+// a path for a message, in wide characters whatever its bytes are
+std::wstring Shown(const fs::path& path) {
+#ifdef _WIN32
+    return path.wstring();
+#else
+    return Wide(path.string());
+#endif
+}
+
 bool ReadHostFile(const fs::path& path, std::vector<uint8_t>& out) {
     std::ifstream f(path, std::ios::binary);
     if (!f) return false;
@@ -77,14 +88,18 @@ bool FindGame(GameFiles& game) {
     std::error_code ec;
     // local change (MX Unleashed port): --game <path> names the copy, a disc image or the folder of its files, instead
     // of the assets folder; --prepare (a launcher's setup step) says what is wrong with it instead of asking
+#ifdef _WIN32
     fs::path given = Argument(L"--game");
+#else
+    fs::path given = ArgumentPath("--game");
+#endif
     bool prepare = HasArgument(L"--prepare");
     bool given_image = !given.empty() && !fs::is_directory(given, ec);
     if (given_image) isos.push_back(given);
     else if (!given.empty()) assets = given;
     if (given.empty() && !assets.empty())
         for (auto& e : fs::directory_iterator(assets, ec)) {
-            std::wstring ext = e.path().extension().wstring();
+            std::wstring ext = Shown(e.path().extension());
             std::transform(ext.begin(), ext.end(), ext.begin(), [](wchar_t c) { return wchar_t(std::towlower(c)); });
             if (ext == L".iso" && e.is_regular_file(ec)) isos.push_back(e.path());
         }
@@ -134,13 +149,13 @@ bool FindGame(GameFiles& game) {
         return false;
     }
     if (other_name.empty()) {
-        MessageBoxW(nullptr, kGame.missing, kGame.short_title, MB_ICONERROR);
+        Tell(kGame.missing);
         return false;
     }
-    std::wstring text = other_name.filename().wstring() +
+    std::wstring text = Shown(other_name.filename()) +
                         L" is a different release of the game than this build was made from, and will most likely "
                         L"crash.\n\nStart it anyway?";
-    if (MessageBoxW(nullptr, text.c_str(), kGame.short_title, MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2) != IDYES) return false;
+    if (!Ask(text.c_str())) return false;
     game = std::move(other);
     kernel::MountDisc(std::move(other_disc));
     return true;

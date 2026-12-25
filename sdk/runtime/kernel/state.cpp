@@ -5,6 +5,10 @@
 #include <fstream>
 #include <system_error>
 
+#ifndef _WIN32
+#include <windows.h>  // _wfopen, from compat/linux
+#endif
+
 #include "kernel/kernel.h"
 
 namespace kernel {

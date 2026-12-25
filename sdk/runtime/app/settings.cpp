@@ -1,4 +1,5 @@
 // the settings file beside the exe
+#ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -6,6 +7,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#endif
 
 #include <algorithm>
 #include <cstdlib>
@@ -44,8 +46,12 @@ std::filesystem::path File() { return DataDir() / kGame.settings; }
 
 // Wine and Proton run Vulkan natively and Direct3D through a translation layer
 Renderer DefaultRenderer() {
+#ifndef _WIN32
+    return Renderer::Vulkan;
+#else
     if (GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version")) return Renderer::Vulkan;
     return gpu::D3D12Supported() ? Renderer::D3D12 : Renderer::D3D11;
+#endif
 }
 
 Settings& Get() {
@@ -141,7 +147,12 @@ void Save() {
     std::ofstream f(tmp);
     f << Table() << "\n";
     f.close();
+#ifdef _WIN32
     if (f) MoveFileExW(tmp.c_str(), File().c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+#else
+    std::error_code ec;
+    if (f) std::filesystem::rename(tmp, File(), ec);
+#endif
 }
 
 void LogSettings() {
@@ -151,6 +162,13 @@ void LogSettings() {
     LOGR("Settings:");
     for (std::string line; std::getline(lines, line);)
         if (!line.empty()) LOGR("  %s", line.c_str());
+}
+
+#ifndef _WIN32
+uintptr_t MonitorId();  // app/linux.cpp, with Desktop(), Monitors() and FindMonitor()
+#else
+static uintptr_t MonitorId() {
+    return reinterpret_cast<uintptr_t>(MonitorFromWindow(static_cast<HWND>(Window()), MONITOR_DEFAULTTOPRIMARY));
 }
 
 Mode Desktop() {
@@ -211,6 +229,7 @@ void* FindMonitor(const std::string& device) {
     if (!device.empty()) EnumDisplayMonitors(nullptr, nullptr, MatchMonitor, LPARAM(&search));
     return search.found ? search.found : MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
 }
+#endif
 
 Mode Output() {
     const Settings& s = Get();
@@ -224,14 +243,14 @@ Mode CachedOutput() {
     struct Key {
         uint32_t width;
         uint32_t height;
-        HMONITOR monitor;
+        uintptr_t monitor;
         bool operator==(const Key&) const = default;
     };
     static std::mutex lock;
     static Key key{};
     static Mode mode{};
     const Settings& s = Get();
-    Key now{s.width, s.height, MonitorFromWindow(static_cast<HWND>(Window()), MONITOR_DEFAULTTOPRIMARY)};
+    Key now{s.width, s.height, MonitorId()};
     std::lock_guard<std::mutex> guard(lock);
     if (!(now == key) || !mode.height) {
         key = now;

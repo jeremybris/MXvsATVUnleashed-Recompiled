@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -17,6 +18,11 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#else
+// app/linux.cpp passes key presses on as Windows' messages
+enum : uint32_t { WM_KEYDOWN = 0x0100, WM_SYSKEYDOWN = 0x0104, WM_SYSKEYUP = 0x0105 };
+enum : uintptr_t { VK_ESCAPE = 0x1B, VK_F10 = 0x79 };
+#endif
 
 #include "app/app.h"
 #include "audio/audio.h"
@@ -47,8 +53,18 @@ constexpr uint32_t kMsaaValues[] = {0, 2, 4, 8};
 const char* const kMsaaNames[] = {"OFF", "2x", "4x", "8x"};
 constexpr uint32_t kAnisoValues[] = {0, 2, 4, 8, 16};
 const char* const kAnisoNames[] = {"OFF", "2x", "4x", "8x", "16x"};
+#ifdef _WIN32
 constexpr Renderer kRenderers[] = {Renderer::D3D12, Renderer::D3D11, Renderer::Vulkan};
 const char* const kRendererNames[] = {"DIRECTX 12", "DIRECTX 11", "VULKAN"};
+#else
+constexpr Renderer kRenderers[] = {Renderer::Vulkan};
+const char* const kRendererNames[] = {"VULKAN"};
+#endif
+#ifdef _WIN32
+constexpr char kNoHdr[] = "OFF IN WINDOWS";
+#else
+constexpr char kNoHdr[] = "NOT ON LINUX";
+#endif
 constexpr uint32_t kFpsCaps[] = {30, 60, 75, 90, 120, 144, 165, 240, 360, kFpsCapRefresh, 0};
 // in DisplayMode order
 const char* const kDisplayModeNames[] = {"FULLSCREEN", "BORDERLESS", "WINDOWED"};
@@ -186,16 +202,21 @@ std::string MonitorText(const Monitor& m) {
 }
 
 // smallest first so Left steps down
-std::vector<Mode> ReadModes(const std::wstring& monitor) {
+std::vector<Mode> ReadModes(const std::string& monitor) {
     std::vector<Mode> modes;
+#ifdef _WIN32
+    std::wstring device(monitor.begin(), monitor.end());
     DEVMODEW dm{};
     dm.dmSize = sizeof(dm);
-    for (DWORD i = 0; EnumDisplaySettingsW(monitor.c_str(), i, &dm); i++) {
+    for (DWORD i = 0; EnumDisplaySettingsW(device.c_str(), i, &dm); i++) {
         if (dm.dmBitsPerPel < 32 || dm.dmPelsWidth < 640) continue;
         Mode m{dm.dmPelsWidth, dm.dmPelsHeight};
         auto same = [&](const Mode& o) { return SameMode(o, m); };
         if (std::none_of(modes.begin(), modes.end(), same)) modes.push_back(m);
     }
+#else
+    modes = MonitorModes(monitor);
+#endif
     std::sort(modes.begin(), modes.end(), [](const Mode& a, const Mode& b) {
         return a.width != b.width ? a.width < b.width : a.height < b.height;
     });
@@ -205,7 +226,7 @@ std::vector<Mode> ReadModes(const std::wstring& monitor) {
 const std::vector<Mode>& Modes(const std::string& monitor) {
     static std::map<std::string, std::vector<Mode>> cache;
     auto [it, fresh] = cache.try_emplace(monitor);
-    if (fresh) it->second = ReadModes(std::wstring(monitor.begin(), monitor.end()));
+    if (fresh) it->second = ReadModes(monitor);
     return it->second;
 }
 
@@ -249,14 +270,18 @@ bool* ToggleFlag(Settings& s, RowId id) {
 
 // Direct3D 12 needs a feature level 11_0 device on the dedicated GPU, Vulkan a 1.3 one; each asked once
 bool Offered(Renderer r) {
+#ifndef _WIN32
+    return r == Renderer::Vulkan;  // the only one there
+#else
     static const bool d3d12 = gpu::D3D12Supported();
     static const bool vulkan = gpu::VulkanSupported();
     if (r == Renderer::D3D12) return d3d12;
     return r != Renderer::Vulkan || vulkan;
+#endif
 }
 
 // Direct3D 11 always starts: the row has a choice when another renderer does too
-bool RendererChoice() { return Offered(Renderer::D3D12) || Offered(Renderer::Vulkan); }
+bool RendererChoice() { return std::size(kRenderers) > 1 && (Offered(Renderer::D3D12) || Offered(Renderer::Vulkan)); }
 
 // the setting's renderer in kRenderers, the one the game swaps to at its next frame
 int RendererIndex(const Settings& s) {
@@ -342,7 +367,7 @@ std::string RenderText(const Settings& s) {
 }
 
 std::string Text(RowId id, Settings& s) {
-    if (id == RowId::HdrOutput && !gpu::HdrOn()) return "OFF IN WINDOWS";
+    if (id == RowId::HdrOutput && !gpu::HdrOn()) return kNoHdr;
     if (bool* flag = ToggleFlag(s, id)) return *flag ? "ON" : "OFF";
     if (SliderRow(id)) return SliderText(id, s);
     switch (id) {
@@ -687,7 +712,7 @@ void StepSettingsRow(const std::string& label, int step) {
     else ApplyHeld();
 }
 
-void QuitGame() { PostMessageW(static_cast<HWND>(Window()), WM_CLOSE, 0, 0); }
+void QuitGame() { Quit(); }
 
 void SetHint(const char* text) { g_hint = text; }
 

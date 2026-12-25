@@ -1,7 +1,9 @@
 #include "gpu/backend_common.h"
 
 #include <cstdlib>
+#ifdef _WIN32
 #include <d3d12.h>
+#endif
 #include <wrl/client.h>
 
 #include <algorithm>
@@ -996,16 +998,26 @@ void WriteBmp(const CaptureLog& cap, const char* name, const std::vector<uint8_t
     fclose(f);
 }
 
+#ifdef _WIN32
 app::Renderer Renderer(app::Renderer setting) { return setting; }
+#else
+app::Renderer Renderer(app::Renderer) { return app::Renderer::Vulkan; }  // Linux has the one
+#endif
 
 std::unique_ptr<Backend> CreateRenderer(app::Renderer setting) {
+#ifdef _WIN32
     switch (Renderer(setting)) {
         case app::Renderer::D3D11: return CreateD3D11Backend();
         case app::Renderer::Vulkan: return CreateVulkanBackend();
         default: return CreateBackend();
     }
+#else
+    (void)setting;
+    return CreateVulkanBackend();
+#endif
 }
 
+#ifdef _WIN32
 bool D3D12Supported() {
     Microsoft::WRL::ComPtr<IDXGIFactory6> f6;
     Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
@@ -1089,6 +1101,11 @@ const HdrDisplay& HdrWatch::LookUp() {
          display_.paper);
     return display_;
 }
+
+#else
+// Linux: the frame goes out as SDR, and the desktop shows it as it does every other window
+const HdrDisplay& HdrWatch::LookUp() { return display_; }
+#endif
 
 HdrDisplay HdrWatch::Update() {
     HdrDisplay d = LookUp();

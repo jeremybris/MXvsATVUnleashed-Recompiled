@@ -25,6 +25,8 @@ Not checked yet:
 - Sound by ear, real controllers (in the settings too), split screen and System Link
 - Playing in Fullscreen, and long sessions
 
+The Linux version is newer and less tested, see [Linux](#linux).
+
 Known limits:
 - In widescreen the menus and the race display are stretched to the width; the 3D view is not.
 - The game runs at 30 frames per second, as it asks the console for.
@@ -43,6 +45,24 @@ Known limits:
 - `MXvsATV.exe --game "D:\Games\MX vs. ATV Unleashed.iso"` plays a copy where it is, a disc image or a folder with `default.xbe`, instead of the one in `assets`.
 - `--prepare`, with `--game`, only compiles the game's code: no window, progress on standard output, exit code 0 when it is ready.
 - With `RECOMPLAUNCHER_DATA` set to a folder, settings, saves, logs, caches, textures and the compiled code go there instead of beside the exe. [RecompLauncher](https://recomplauncher.com) sets it, and reads `recomplauncher.json`.
+
+## Linux
+
+The Linux version is a native program for 64-bit x86. It draws with Vulkan 1.3 and uses SDL for the window, sound and controllers.
+
+- Put your game files in the `assets` folder, as on Windows, and run `./MXvsATV`. `--game`, `--prepare` and `RECOMPLAUNCHER_DATA` work the same.
+- The first start compiles the game's code with your system's compiler, so `clang` and a linker (`lld`, or `ld` from binutils) must be installed. No other development packages are needed. On Ubuntu: `sudo apt install clang lld`.
+- It needs glibc 2.34 or newer (Ubuntu 22.04, Debian 12, Fedora 35).
+
+What differs from Windows:
+- The renderer is always Vulkan.
+- HDR output is not available: the picture goes out as SDR.
+- There is no boot splash, and a crash is written to the log instead of a dump file.
+- Monitors are listed by name.
+
+Checked on Ubuntu 26.04 under WSL2, in a virtual X11 display with Mesa's software Vulkan driver (llvmpipe), by scripted runs: the first-start build from a disc image and from a folder, the intro videos, the menus, the start of a Supercross race, sound as recorded to a file, the Recomp settings with keyboard and mouse, windowed and borderless, pausing while minimized, texture dumping and replacement, and Quit Game. The first-start build was also run on Ubuntu 22.04 with clang 15.
+
+Not checked: real graphics cards, a real desktop session (X11 or Wayland), sound on real speakers, controllers and rumble, the Steam Deck, and starting it from RecompLauncher.
 
 ## Features
 
@@ -97,8 +117,8 @@ In the Recomp settings, the D-pad or left stick moves and changes values, A pick
 
 ### Minimum
 - **OS**
-  - Windows 10 64-bit
-- **GPU** with support for Direct3D 12, Direct3D 11 or Vulkan 1.3
+  - Windows 10 64-bit, or 64-bit x86 Linux with glibc 2.34
+- **GPU** with support for Direct3D 12, Direct3D 11 or Vulkan 1.3 (Linux: Vulkan 1.3)
 
 ## Building
 
@@ -116,6 +136,9 @@ Run `build.bat`. The first build recompiles the game and takes a while. The exe 
 
 ### 5. Pack a Release
 `release.bat v1.0.0` makes `MXvsATVUnleashed-Recompiled-v1.0.0-Windows-x64.zip`, with `recomplauncher.json` and without any game code.
+
+### Building on Linux
+Install `clang`, `lld`, `cmake`, `ninja`, `git` and the development packages SDL needs (the top of `build.sh` lists Ubuntu's). Then `./build.sh` builds `out/build/linux-release/MXvsATV`, and `./release.sh v1.0.0` makes `MXvsATVUnleashed-Recompiled-v1.0.0-Linux-x64.tar.xz`.
 
 ## Credits
 

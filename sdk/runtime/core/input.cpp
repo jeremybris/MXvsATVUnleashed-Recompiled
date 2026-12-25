@@ -1,6 +1,7 @@
 // controllers through SDL: Xbox, PlayStation and Switch pads read into the console controller's report
 #include "core/input.h"
 
+#ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -8,6 +9,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#endif
 
 #include <algorithm>
 #include <cstdlib>
@@ -54,9 +56,15 @@ void UpdatePads() {
     uint64_t now = SDL_GetTicks();
     if (!g_sdl || now == last) return;
     last = now;
-    SDL_PumpEvents();
     SDL_Event e;
-    while (SDL_PeepEvents(&e, 1, SDL_GETEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST) == 1) {
+#ifdef _WIN32
+    SDL_PumpEvents();
+    constexpr uint32_t kFirst = SDL_EVENT_FIRST, kLast = SDL_EVENT_LAST;
+#else
+    // the window thread pumps and keeps the window's events (app/linux.cpp); the controllers' are taken here
+    constexpr uint32_t kFirst = SDL_EVENT_JOYSTICK_AXIS_MOTION, kLast = SDL_EVENT_FINGER_DOWN - 1;
+#endif
+    while (SDL_PeepEvents(&e, 1, SDL_GETEVENT, kFirst, kLast) == 1) {
         if (e.type == SDL_EVENT_GAMEPAD_ADDED) AddPad(e.gdevice.which);
         else if (e.type == SDL_EVENT_GAMEPAD_REMOVED) RemovePad(e.gdevice.which);
     }
@@ -129,7 +137,12 @@ Pad Poll(int port) {
 
 Pad PollPanel() {
     Pad all;
-    if (GetForegroundWindow() == app::Window()) {  // not while the player is in another program
+#ifdef _WIN32
+    bool front = GetForegroundWindow() == app::Window();
+#else
+    bool front = app::WindowInFront();
+#endif
+    if (front) {  // not while the player is in another program
         std::lock_guard lock(g_lock);
         UpdatePads();
         for (SDL_Gamepad* pad : g_pads) {
