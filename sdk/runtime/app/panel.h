@@ -19,6 +19,7 @@ void Pad(int port, input::Pad& pad);  // the game gets no buttons while the pane
 
 bool IsOpen();
 void Toggle();
+void OpenPage(const char* title);  // any thread: a tab by its title, null for the settings (local change, MX vs. ATV port)
 
 // the Xbox logo's black, green, lime and teal
 struct Colors {

@@ -8,6 +8,8 @@
 //
 // "Quit Game" beside it in the pause menus works the same way. It asks for a second press, as the race would be lost. The
 // main menu has none: its panel holds eight entries, and it takes no input with a ninth.
+//
+// "Cheat Codes" in Options is the game's own entry. It opens the panel's page of switches in place of the keypad for codes.
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
@@ -17,6 +19,7 @@
 #include <vector>
 
 #include "app/panel.h"
+#include "common/cheats.h"
 #include "core/log.h"
 #include "kernel/memory.h"
 #include "xdk/hle.h"
@@ -30,6 +33,7 @@
 using namespace kernel;
 
 bool MxSkipIntro();  // src/common/widescreen.cpp
+void MxApplyCheats(X86Context& ctx, uint8_t* base);  // src/game/cheats.cpp
 
 namespace {
 
@@ -39,6 +43,8 @@ constexpr char kLabel[] = "RECOMP";      // as the player sees it
 constexpr char kQuitName[] = "Quit Game";
 constexpr char kQuitTextId[] = "STR_QUIT_GAME";
 constexpr char kQuitLabel[] = "QUIT GAME";
+constexpr char kCheatsName[] = "Cheat Codes";
+constexpr char kCheatsTextId[] = "STR_OPTIONS_CHEAT_CODES";
 constexpr char kQuitAgain[] = "PRESS AGAIN";
 constexpr auto kQuitWait = std::chrono::seconds(4);  // for the second press
 constexpr int kRowPitch = 25;            // between two rows of a pause menu
@@ -378,7 +384,8 @@ struct Label {
 };
 constexpr Label kLabels[] = {{kTextId, kLabel, "STR_OPTIONS_VIDEOS"},       // the front end's table
                              {kTextId, kLabel, "STR_PAUSE_ACTIVITY_MENU"},  // a race's
-                             {kQuitTextId, kQuitLabel, "STR_PAUSE_EVENT_OPTIONS_OPTION_1"}};
+                             {kQuitTextId, kQuitLabel, "STR_PAUSE_EVENT_OPTIONS_OPTION_1"},
+                            {kCheatsTextId, kCheatsPage, kCheatsTextId}};  // the game's own, reworded
 constexpr uint32_t kLabelRoom = 32;
 
 // the lookup: this: the hash, then the id and where its index goes; pops 8
@@ -502,9 +509,10 @@ void AcceptQuit(X86Context& ctx, uint8_t* base) {
 }  // namespace
 
 // 0x2137B0 (this: the display): shows the finished frame, in menus and while paused too. The question is taken back after
-// a while
+// a while, and the cheats are kept as they are switched
 X86_EXTERN_FUNC(__imp__sub_002137B0);
 X86_FUNC(sub_002137B0) {
+    MxApplyCheats(ctx, base);
     if (g_quit_asking && Clock::now() - g_quit_asked >= kQuitWait) {
         g_quit_asking = false;
         ShowQuit(ctx, base, kQuitLabel);
@@ -519,7 +527,8 @@ X86_FUNC(sub_000DF860) {
     uint32_t entry = list ? R32(R32(list + 0x78) + R32(list + 0x94) * 4) : 0;
     const char* name = entry ? Str(R32(entry + 0x50)) : "";
     bool recomp = !std::strcmp(name, kName), quit = !std::strcmp(name, kQuitName);
-    if (!recomp && !quit) {
+    bool cheats = !std::strcmp(name, kCheatsName);
+    if (!recomp && !quit && !cheats) {
         __imp__sub_000DF860(ctx, base);
         return;
     }
@@ -527,8 +536,9 @@ X86_FUNC(sub_000DF860) {
     if (quit) {
         AcceptQuit(ctx, base);
     } else {
-        LOGI("recomp menu: opened from the game");
-        if (!app::panel::IsOpen()) app::panel::Toggle();
+        LOGI("recomp menu: %s opened from the game", name);
+        if (cheats) MxOpenCheats();
+        else app::panel::OpenPage(nullptr);
     }
     kernel::Return(ctx, 0, 1);
 }

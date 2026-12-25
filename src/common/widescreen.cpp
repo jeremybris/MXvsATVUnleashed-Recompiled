@@ -5,6 +5,7 @@
 
 #include "app/app.h"
 #include "app/panel.h"
+#include "cheats.h"
 
 uint32_t g_mx_widescreen = 0;  // settings.toml, widescreen: 0 the output's own shape, 1 off (4:3), 2 16:9
 bool g_mx_skip_intro = true;   // settings.toml, skip_intro: starts at the safety notice, without the logo videos
@@ -47,6 +48,7 @@ bool MxWide() { return MxFrameAspect() > kStandard * 1.01f; }
 void MxInit() {
     app::panel::AddRows({"RESOLUTION", DrawRow, [] { g_mx_widescreen = 0; }});
     app::panel::AddRows({"AUDIO MODE", DrawIntroRow, [] { g_mx_skip_intro = true; }});
+    MxAddCheatsPage();
     // the game's own colours: black, steel, white, and the orange of a selected entry
     app::panel::Colors c;
     c.background = {0.03f, 0.05f, 0.09f, 0.95f};

@@ -19,6 +19,7 @@ Checked with scripted input, on one PC:
 - DirectX 12, DirectX 11 and Vulkan
 - The Recomp entry in the Options and pause menus; changing widescreen, resolution, render resolution and display mode there while the game runs; races at 16:9 and 21:9
 - Quit Game in the pause menu of a Supercross race and in the Recomp settings
+- The Cheats page: each cheat switched on and off again, and a race with all of them on
 
 Not checked yet:
 - Finishing a race, saving and loading a profile, championships, and the other events, tracks and vehicles
@@ -38,6 +39,7 @@ Known limits:
 - Put your game files in the `assets` folder. This can be an ISO, or the extracted data files.
 - Run `MXvsATV.exe`. The first start compiles the game's code for your PC, this only happens once.
 - Recomp settings are under **Recomp** in the game's Options menu and in the pause menu during a race. F10 opens them anywhere. B or Escape closes them; changes to the monitor, display mode and resolution wait for Apply (A or Enter).
+- Cheats are under **Cheats** in the game's Options menu, in place of the screen for typing codes. See [Cheats](#cheats).
 - To close the game, choose **Quit Game** in the pause menu, or at the bottom of the Recomp settings, which also open from the main menu's Options. It asks for a second press within four seconds. Pause menus with a single column (championships, System Link) only have the one in the Recomp settings.
 
 ### Options for launchers
@@ -88,6 +90,11 @@ Not checked: real graphics cards, a real desktop session (X11 or Wayland), sound
 - **Texture Replacement** - Replaces the game's textures with the .dds or .png images in the textures\replacement folder beside the exe.
 - **Texture Dumping** - Saves every texture the game uses into the textures\dumps folder beside the exe.
 - **Dump Format** - Choose between PNG or DDS, which keeps the original compression and mipmaps.
+
+### Cheats
+The game's sixteen cheats as switches, all off by default: everything, machines, bike classes, tracks, riders, gear, challenges, Pro Physics and store points. They take effect at once and stay as set for the next start.
+
+Switching a cheat off locks again what it opened; what you have won or bought stays. Saved games only hold your own progress, never what a cheat opened. Pro Physics becomes a choice under Physics Type before a race. Store points are added while the switch is on, and any left are taken back when it goes off.
 
 ### Controller
 Supports Xbox, PlayStation and Switch controllers, with hot plugging and rumble.

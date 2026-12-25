@@ -1,5 +1,6 @@
 #include "app/app.h"
 #include "app/panel.h"
+#include "cheats.h"
 
 void MxPadInput(int port, input::Pad& pad);  // pad_input.cpp
 void MxInit();                               // widescreen.cpp
@@ -19,7 +20,23 @@ const app::GameInfo app::kGame = {
     .missing = L"Put the game in the assets folder: its disc image (.iso), or default.xbe with its folders beside it.",
     .images = {{"default.xbe", "MXvsATV"}},  // each recompiled xbe and its exe, for title launches
     .options = {{"widescreen", nullptr, &g_mx_widescreen},  // game settings kept in the settings file
-                {"skip_intro", &g_mx_skip_intro, nullptr}},
+                {"skip_intro", &g_mx_skip_intro, nullptr},
+                {"cheat_everything", &g_mx_cheats[kCheatEverything], nullptr},
+                {"cheat_500cc_bikes", &g_mx_cheats[kCheat500cc], nullptr},
+                {"cheat_50cc_bikes", &g_mx_cheats[kCheat50cc], nullptr},
+                {"cheat_all_atvs", &g_mx_cheats[kCheatAtvs], nullptr},
+                {"cheat_all_bikes", &g_mx_cheats[kCheatBikes], nullptr},
+                {"cheat_all_machines", &g_mx_cheats[kCheatMachines], nullptr},
+                {"cheat_all_tracks", &g_mx_cheats[kCheatTracks], nullptr},
+                {"cheat_freestyle_tracks", &g_mx_cheats[kCheatFreestyle], nullptr},
+                {"cheat_open_class_tracks", &g_mx_cheats[kCheatOpenClass], nullptr},
+                {"cheat_national_tracks", &g_mx_cheats[kCheatNational], nullptr},
+                {"cheat_pro_physics", &g_mx_cheats[kCheatProPhysics], nullptr},
+                {"cheat_pro_riders", &g_mx_cheats[kCheatProRiders], nullptr},
+                {"cheat_supercross_tracks", &g_mx_cheats[kCheatSupercross], nullptr},
+                {"cheat_store_points", &g_mx_cheats[kCheatPoints], nullptr},
+                {"cheat_all_gear", &g_mx_cheats[kCheatGear], nullptr},
+                {"cheat_all_challenges", &g_mx_cheats[kCheatChallenges], nullptr}},
     .load = nullptr,                      // reads more from the settings file's toml::table
     .save = nullptr,                      // writes more into it
     .init = MxInit,                       // after the settings load, before the window and boot

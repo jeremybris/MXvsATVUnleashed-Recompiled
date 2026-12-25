@@ -567,6 +567,7 @@ bool WentAround(int step) {
 // Pages, the settings first and then the game's tabs
 
 int g_page = 0;
+std::atomic<int> g_asked_page{-1};  // by OpenPage, for the next frame
 
 int PageCount() { return int(g_tabs.size()) + 1; }
 
@@ -577,6 +578,9 @@ void DrawTabs() {
     int count = PageCount();
     int step = ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false) - ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false);
     if (step) g_page = Wrap(g_page, step, count);
+    int asked = g_asked_page.exchange(-1);
+    if (asked >= 0) g_page = asked;
+    bool set = step || asked >= 0;
     ImGui::PushStyleColor(ImGuiCol_Tab, g_colors.tab);
     ImGui::PushStyleColor(ImGuiCol_TabHovered, g_colors.tab_hovered);
     ImGui::PushStyleColor(ImGuiCol_TabSelected, g_colors.selected);
@@ -591,8 +595,8 @@ void DrawTabs() {
             ImGui::SetNextItemWidth(w);
             ImGui::PushStyleColor(ImGuiCol_Text, i == g_page ? g_colors.heading : g_colors.text);
             const char* title = i ? g_tabs[size_t(i - 1)].title : "RECOMP SETTINGS";
-            if (ImGui::BeginTabItem(title, nullptr, step && i == g_page ? ImGuiTabItemFlags_SetSelected : 0)) {
-                if (!step) g_page = i;
+            if (ImGui::BeginTabItem(title, nullptr, set && i == g_page ? ImGuiTabItemFlags_SetSelected : 0)) {
+                if (!set) g_page = i;
                 ImGui::EndTabItem();
             }
             ImGui::PopStyleColor();
@@ -826,6 +830,14 @@ void Toggle() {
     g_open.store(!IsOpen(), std::memory_order_relaxed);
     g_display_held = false;
     RefreshCursor();
+}
+
+void OpenPage(const char* title) {
+    int page = 0;
+    for (size_t i = 0; title && i < g_tabs.size(); i++)
+        if (std::string_view(g_tabs[i].title) == title) page = int(i) + 1;
+    g_asked_page = page;
+    if (!IsOpen()) Toggle();
 }
 
 void Draw(double) {
